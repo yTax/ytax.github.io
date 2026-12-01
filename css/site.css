@@ -140,6 +140,12 @@ button, input { font: inherit; color: inherit; }
 .np .bars { color: var(--rose); letter-spacing: 1px; font-size: 13px; min-width: 10ch; text-align: left; }
 .np .bars.muted { color: var(--mute); }
 .np .title:hover { color: var(--fg); }
+.np .title span { color: var(--mute); }
+.np .disc { position: relative; width: 34px; height: 34px; padding: 0; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 1px #2a2626; animation: spin 5s linear infinite paused; }
+.np .disc img { display: block; width: 100%; height: 100%; object-fit: cover; filter: grayscale(.35) contrast(1.05); }
+.np .disc::after { content: ""; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: #000; box-shadow: 0 0 0 1px var(--rose); }
+.np.playing .disc { animation-play-state: running; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 /* terminal */
 .term { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; height: min(60vh, 440px); display: flex; flex-direction: column; background: rgba(4, 3, 3, .97); border-top: 1px solid var(--rose); padding: 12px var(--pad-r) calc(12px + env(safe-area-inset-bottom, 0px)) var(--pad-l); font-size: 13px; }

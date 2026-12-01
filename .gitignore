@@ -5,3 +5,6 @@ dist/
 *.log
 mockups/
 .impeccable/
+assets/tracks/*.mp3
+assets/tracks/*.jpg
+assets/tracks/*.png

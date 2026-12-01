@@ -1,24 +1,19 @@
-> draft. the full writeup is coming.
+## the campaign
 
-unpacking a themida 3.x protected binary for a ctf.
+a crew was running bot accounts through big discord servers, mass dming people asking them to "test a game". the game was malware.
 
-## the challenge
+## the packer
 
-<!-- fill -->
+the sample was packed with themida 3.x, which hides the real code inside its own virtual machine. before i could see what it did, i had to get through that.
 
-## layers
+## lifting the vm
 
-<!-- fill -->
+how: [[redacted:16|keeping the tooling to myself]]
 
-## strings
+<!-- fill: as much as you want to say about it, no scripts -->
 
-<!-- fill -->
+## the takedown
 
-## the fingerprint check
+once i knew what it did and where it talked to, i wrote it up and sent it to their hosting provider. they got banned off it.
 
-<!-- fill -->
-
-## flag
-
-<!-- fill -->
-
+<!-- fill: roughly when, how long it took, anything dumb the operators did -->

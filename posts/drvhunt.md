@@ -1,14 +1,12 @@
-> draft. the full writeup is coming.
+## how it started
+
+i was helping a friend with the anti-cheat for his game, which meant reversing a cheat for it to see how it got past his kernel driver. along the way i found a vulnerable kernel driver i'd never seen before. it was custom built and somehow had a whql signature.
+
+that surprised me enough that i wanted to know how many more of those are out there.
 
 ## what it is
 
-a python tool that checks signed windows drivers without ever loading them, with a terminal ui and an mcp server on top.
-
-<!-- fill: the idea and why you built it, in your words -->
-
-## how it works
-
-<!-- fill: the stages, at whatever depth you're comfortable publishing -->
+so i built sift, but for drivers. a python tool that checks signed windows drivers without ever loading them, with a terminal ui and an mcp server.
 
 ![drvhunt's sweep view. names, hashes and packages are placeholders](assets/img/drvhunt-tui.png)
 

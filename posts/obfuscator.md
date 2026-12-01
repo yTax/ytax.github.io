@@ -1,28 +1,21 @@
-> draft. the full writeup is coming.
+## what it is
 
-an llvm 20 obfuscation stack written in rust.
+the protection stack behind summit. it runs at build time on top of llvm, so the code that ships isn't the code i wrote.
 
-## why
+## what it does
 
-<!-- fill -->
+- string encryption
+- mixed boolean-arithmetic, so simple math turns into a mess
+- control flow flattening
+- virtualization
+- anti-tamper and anti-debug
 
-## string encryption
+how each one works: [[redacted:26|summit's protection internals]]
 
-<!-- fill -->
+## why build it
 
-## mba
-
-<!-- fill -->
-
-## flattening
-
-<!-- fill -->
-
-## virtualization
-
-<!-- fill -->
+<!-- fill: why not just buy a protector -->
 
 ## does it hold up
 
-<!-- fill -->
-
+<!-- fill: how you test it, e.g. throwing your own tools at it -->

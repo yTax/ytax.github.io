@@ -416,12 +416,23 @@
   const BARS = '▁▂▃▄▅▆▇█';
   npBars.addEventListener('click', () => Player.mute());
   npTitle.addEventListener('click', () => (Player.playing ? Player.next() : Player.start()));
-  Player.on(() => {
-    const t = Player.current;
-    npTitle.textContent = t ? t.title : '';
+  const disc = document.createElement('button');
+  disc.type = 'button'; disc.className = 'disc'; disc.setAttribute('aria-label', 'play or mute');
+  $('np').prepend(disc);
+  disc.addEventListener('click', () => (Player.playing ? Player.mute() : Player.start()));
+  function npRender() {
+    const t = Player.current || Player.tracks[0];
+    if (!t) return;
+    npTitle.innerHTML = (Player.playing ? '' : '▶ ') + esc(t.title) + (t.artist ? ` <span>· ${esc(t.artist)}</span>` : '');
+    if (t.cover && disc.dataset.src !== t.cover) {
+      disc.dataset.src = t.cover;
+      disc.innerHTML = `<img src="${t.cover}" alt="">`;
+    }
+    $('np').classList.toggle('playing', Player.playing && !Player.muted);
     npBars.classList.toggle('muted', Player.muted);
     npBars.setAttribute('aria-label', Player.muted ? 'unmute' : 'mute');
-  });
+  }
+  Player.on(npRender);
   function bars() {
     if ($('np').hidden) return;
     const v = Player.bars(10);
@@ -505,7 +516,7 @@
       state = 'in'; home.classList.remove('bud'); hint.classList.remove('on'); rose.decrypt();
       [tag, tabs, panel, mq, tilde].forEach(el => el.classList.add('on'));
       cycleTags();
-      if (Player.tracks.length) { $('np').hidden = false; npTitle.textContent = '▶ ' + Player.tracks[0].title; }
+      if (Player.tracks.length) { $('np').hidden = false; npRender(); }
       open(id, true);
     } else {
       intro(false);
