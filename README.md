@@ -21,3 +21,12 @@ python -m http.server
 ```
 
 `~` opens the terminal.
+
+## link previews
+
+posts get shared as `ytax.cc/p/<id>/`, which carries a preview card for discord etc. and drops you into the post.
+after adding or changing a post, rebuild the cards and pages (needs edge or chrome installed):
+
+```
+node tools/previews.mjs
+```

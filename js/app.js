@@ -321,6 +321,14 @@
   }
 
   $('back').addEventListener('click', () => goHome());
+  // share links go to /p/<id>/, which has the preview card for discord and friends, then jumps to the post
+  $('share').addEventListener('click', async () => {
+    if (!current) return;
+    const url = location.origin + '/p/' + current.id + '/', b = $('share');
+    try { await navigator.clipboard.writeText(url); b.textContent = 'copied'; }
+    catch (e) { b.textContent = url.replace(/^https?:\/\//, ''); }
+    setTimeout(() => { b.textContent = 'copy link'; }, 1600);
+  });
   $('pnext').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) open(b.dataset.id); });
 
   /* chapters: the list next to the object, and the object reacts as you move through them */

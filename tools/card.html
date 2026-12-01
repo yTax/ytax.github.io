@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>card</title>
+<style>
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #000; }
+  .card { position: relative; width: 1200px; height: 630px; background: radial-gradient(ellipse 120% 100% at 70% 50%, #120709 0%, #000 60%); font-family: Consolas, "IBM Plex Mono", monospace; color: #e4e3e3; }
+  .card::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(circle, rgba(255,255,255,.05) 1px, transparent 1.4px); background-size: 22px 22px; }
+  canvas { position: absolute; right: 10px; top: 0; width: 640px; height: 630px; }
+  .text { position: absolute; left: 72px; top: 0; bottom: 0; width: 520px; display: flex; flex-direction: column; justify-content: center; gap: 18px; }
+  .kicker { color: #ff8aa4; font-size: 22px; letter-spacing: .14em; }
+  h1 { margin: 0; font-size: 92px; line-height: 1; font-weight: 600; letter-spacing: .03em; word-break: break-word; }
+  p { margin: 0; color: #a8a1a1; font-size: 28px; line-height: 1.4; }
+  .site { position: absolute; left: 72px; bottom: 48px; color: #8f8989; font-size: 22px; letter-spacing: .08em; }
+  .site b { color: #e3355f; font-weight: 400; }
+</style>
+</head>
+<body>
+<div class="card">
+  <canvas id="c"></canvas>
+  <div class="text"><div class="kicker" id="k"></div><h1 id="t"></h1><p id="b"></p></div>
+  <div class="site"><b>~</b> ytax.cc</div>
+</div>
+<script src="../js/objects.js"></script>
+<script src="../js/ascii.js"></script>
+<script>
+  // tools/previews.mjs opens this with ?title=..&blurb=..&kicker=..&object=..&locked=1 and screenshots it
+  const q = new URLSearchParams(location.search), HEX = '0123456789abcdef';
+  const locked = q.get('locked') === '1', title = q.get('title') || 'ytax';
+  document.getElementById('t').textContent = locked ? Array.from(title, () => HEX[Math.random() * 16 | 0]).join('') : title;
+  document.getElementById('b').textContent = q.get('blurb') || '';
+  document.getElementById('k').textContent = q.get('kicker') || '';
+  const cv = document.getElementById('c');
+  const v = asciiView(cv, { font: 10, size: q.get('object') === 'rose' ? 0.4 : 0.36, spin: 0 });
+  const obj = q.get('object') || 'rose';
+  v.setShape(obj === 'rose' ? OBJECTS.rose : OBJECTS.get(obj));
+  v.resize(640, 630, 2);
+  if (locked) v.lock(true); else v.decrypt();
+  // run it forward a few seconds so the rose opens and the decrypt wave finishes
+  for (let i = 0; i < 240; i++) v.frame(i / 60, 1 / 60);
+</script>
+</body>
+</html>
