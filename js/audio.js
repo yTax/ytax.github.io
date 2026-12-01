@@ -38,7 +38,7 @@
   // ---- beat grid ----
   // the track is decoded once and analysed in a worker: spectral flux for onsets, autocorrelation for the
   // tempo, then the exact period and phase that put the most hits on the grid across the whole song.
-  // half-time feels get the double-time grid, and each beat remembers how hard its kick and its snare hit.
+  // half-time feels get the double-time grid, and each beat remembers how hard its kick/808 hits.
   const grids = {};
   const WORKER = `
     onmessage = e => {
@@ -49,10 +49,10 @@
       const cs = new Float32Array(N / 2), sn = new Float32Array(N / 2);
       for (let i = 0; i < N / 2; i++) { cs[i] = Math.cos(2 * Math.PI * i / N); sn[i] = -Math.sin(2 * Math.PI * i / N); }
       // bins are ~10.8hz wide. all: the rhythm range for finding the tempo.
-      // kick: 30-150hz (kicks, 808s). body + crack: 160-500hz and 1.5-5khz, a snare has both, a hat only the crack.
-      const B = 465;
+      // kick: 30-150hz, where kicks and 808s live
+      const B = 201;
       let prev = new Float32Array(B), cur = new Float32Array(B);
-      const rAll = new Float32Array(frames), rKick = new Float32Array(frames), rBody = new Float32Array(frames), rCrack = new Float32Array(frames);
+      const rAll = new Float32Array(frames), rKick = new Float32Array(frames);
       for (let f = 0; f < frames; f++) {
         for (let i = 0; i < N; i++) { re[rev[i]] = x[f * hop + i] * win[i]; im[rev[i]] = 0; }
         for (let size = 2; size <= N; size <<= 1) {
@@ -63,22 +63,20 @@
             re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
           }
         }
-        let all = 0, kick = 0, body = 0, crack = 0;
+        let all = 0, kick = 0;
         for (let k = 1; k < B; k++) {
           cur[k] = Math.log1p(10 * Math.hypot(re[k], im[k]));
           const d = cur[k] - prev[k];
           if (d <= 0) continue;
-          if (k <= 200) all += d;
+          all += d;
           if (k >= 3 && k <= 14) kick += d;
-          else if (k >= 15 && k <= 46) body += d;
-          else if (k >= 140) crack += d;
         }
-        rAll[f] = all; rKick[f] = kick; rBody[f] = body; rCrack[f] = crack;
+        rAll[f] = all; rKick[f] = kick;
         const t = prev; prev = cur; cur = t;
       }
       const n = frames;
       const detrend = r => { const o = new Float32Array(n); for (let f = 0; f < n; f++) { let m = 0, c = 0; for (let d = -16; d <= 16; d++) { const v = r[f + d]; if (v !== undefined) { m += v; c++; } } o[f] = Math.max(0, r[f] - m / c); } return o; };
-      const on = detrend(rAll), oKick = detrend(rKick), oBody = detrend(rBody), oCrack = detrend(rCrack);
+      const on = detrend(rAll), oKick = detrend(rKick);
       const score = (p, ph) => { let s = 0; for (let b = ph; b < n - 2; b += p) { const i = Math.round(b); s += Math.max(on[i - 1] || 0, on[i], on[i + 1]); } return s; };
       let lag0 = 0, best = -1;
       for (let lag = Math.floor(fps * 60 / 190); lag <= Math.ceil(fps); lag++) {
@@ -95,20 +93,17 @@
       const beats = Math.floor((n - phase) / P);
       const peak = (o, k) => { const i = Math.round(phase + k * P); let m = 0; for (let d = -2; d <= 2; d++) m = Math.max(m, o[i + d] || 0); return m; };
       const norm = a => { const ref = Array.from(a).sort((p, q) => p - q)[Math.floor(a.length * 0.9)] || 1; for (let k = 0; k < a.length; k++) a[k] = Math.min(1, a[k] / ref); return a; };
-      const K = new Float32Array(beats), SB = new Float32Array(beats), SC = new Float32Array(beats), S = new Float32Array(beats);
-      for (let k = 0; k < beats; k++) { K[k] = peak(oKick, k); SB[k] = peak(oBody, k); SC[k] = peak(oCrack, k); }
-      norm(K); norm(SB); norm(SC);
-      // a snare needs both its body and its crack, with no 808 underneath (or the body is just the 808).
-      // strict on purpose: a missed snare is fine, a hi-hat pretending to be one isn't.
-      for (let k = 0; k < beats; k++) S[k] = K[k] < 0.3 ? Math.min(SB[k], SC[k]) : 0;
-      postMessage({ bpm: +(60 * fps / P).toFixed(2), period: P / fps, offset: phase / fps, kick: K, snare: S });
+      const K = new Float32Array(beats);
+      for (let k = 0; k < beats; k++) K[k] = peak(oKick, k);
+      norm(K);
+      postMessage({ bpm: +(60 * fps / P).toFixed(2), period: P / fps, offset: phase / fps, kick: K });
     };`;
 
   async function analyse(t) {
     if (!t || grids[t.src] !== undefined) return grids[t && t.src];
     grids[t.src] = null;
-    const key = 'beatgrid:v3:' + t.src;
-    try { const c = JSON.parse(localStorage.getItem(key) || 'null'); if (c) { c.kick = Float32Array.from(c.kick); c.snare = Float32Array.from(c.snare); grids[t.src] = c; return c; } } catch (e) {}
+    const key = 'beatgrid:v4:' + t.src;
+    try { const c = JSON.parse(localStorage.getItem(key) || 'null'); if (c) { c.kick = Float32Array.from(c.kick); grids[t.src] = c; return c; } } catch (e) {}
     try {
       const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
       const full = await new Off(1, 44100, 44100).decodeAudioData(await (await fetch(t.src)).arrayBuffer());
@@ -126,7 +121,7 @@
       if (t.bpm) { g.bpm = t.bpm; g.period = 60 / t.bpm; }
       if (t.offset != null) g.offset = t.offset;
       grids[t.src] = g;
-      try { localStorage.setItem(key, JSON.stringify({ bpm: g.bpm, period: g.period, offset: g.offset, kick: Array.from(g.kick, v => +v.toFixed(2)), snare: Array.from(g.snare, v => +v.toFixed(2)) })); } catch (e) {}
+      try { localStorage.setItem(key, JSON.stringify({ bpm: g.bpm, period: g.period, offset: g.offset, kick: Array.from(g.kick, v => +v.toFixed(2)) })); } catch (e) {}
       return g;
     } catch (e) {
       return null;
@@ -169,14 +164,14 @@
       for (let i = 0; i < n; i++) out[i] = buf[Math.min(buf.length - 1, 1 + Math.floor(i * (buf.length - 2) / n))] / 255;
       return out;
     },
-    // where the song is right now in beats: { k: beat index, kick, snare } or null
+    // where the song is right now in beats: { k: beat index, kick: how hard the kick/808 hits } or null
     beat() {
       const t = tracks[cur], g = t && grids[t.src];
       if (!g || !el || !playing || muted || el.paused) return null;
       const heard = el.currentTime - ((actx && (actx.outputLatency || actx.baseLatency)) || 0);
       const k = Math.floor((heard - g.offset) / g.period);
       if (k < 0) return null;
-      return { k, kick: g.kick[k] || 0, snare: g.snare[k] || 0, bpm: g.bpm };
+      return { k, kick: g.kick[k] || 0, bpm: g.bpm };
     },
     analyse,
     muffle(on) {
