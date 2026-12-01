@@ -114,6 +114,7 @@
     rose.decrypt();
     [tag, tabs, panel, mq, tilde].forEach((el, i) => setTimeout(() => el.classList.add('on'), still ? 0 : 500 + i * 160));
     cycleTags();
+    askTilt();
     if (Player.start()) $('np').hidden = false;
   }
   home.addEventListener('click', e => { if (!e.target.closest('a,button')) enter(); });
@@ -274,11 +275,11 @@
     skipping = false;
     fx.start(from);
     fromEl.classList.add(fromEl === home ? 'gone' : 'ghost');
-    await hold(80);
+    await hold(100);
     fx.to(fx.text(p.locked ? hex(p.title.length) : p.title));
     fx.caption(p.locked ? p.locked : p.blurb);
     const loading = fill(p);
-    await hold(680);
+    await hold(900);
     await loading;
 
     home.hidden = true; home.classList.remove('gone');
@@ -287,7 +288,7 @@
     view = 'post';
     obj.frame(performance.now() / 1000, 0);
     fx.caption('');
-    if (!skipping) { fx.to(screenPts(objCv, obj)); await hold(520); }
+    if (!skipping) { fx.to(screenPts(objCv, obj)); await hold(680); }
     post.classList.remove('ghost');
     fx.fade(skipping);
     setTimeout(() => obj.decrypt(), skipping ? 0 : 200);
@@ -300,18 +301,20 @@
     setHash('');
     if (instant || still) {
       post.hidden = true; home.hidden = false; view = 'home'; current = null;
+      unpreview();
       busy = false; return;
     }
     skipping = false;
     fx.start(screenPts(objCv, obj));
     post.classList.add('ghost');
-    await hold(100);
+    await hold(120);
     post.hidden = true;
     home.hidden = false; home.classList.add('gone');
     scrollTo(0, 0);
     view = 'home'; current = null;
+    unpreview();
     rose.frame(performance.now() / 1000, 0);
-    if (!skipping) { fx.to(screenPts(roseCv, rose)); await hold(560); }
+    if (!skipping) { fx.to(screenPts(roseCv, rose)); await hold(720); }
     home.classList.remove('gone');
     fx.fade(skipping);
     busy = false; skipping = false;
@@ -435,7 +438,12 @@
   const disc = document.createElement('button');
   disc.type = 'button'; disc.className = 'disc'; disc.setAttribute('aria-label', 'play or mute');
   $('np').append(disc);
-  disc.addEventListener('click', () => (Player.playing ? Player.mute() : Player.start()));
+  disc.addEventListener('click', e => {
+    e.stopPropagation();
+    if (!Player.playing) Player.start();
+    renderList();
+    tracklist.hidden = !tracklist.hidden;
+  });
   function npRender() {
     const t = Player.current || Player.tracks[0];
     if (!t) return;
@@ -478,6 +486,7 @@
     next() { if (Player.next()) print('▶ ' + Player.current.title); else print('no tracks yet', 'd'); },
     mute() { print(Player.mute() ? 'muted' : 'unmuted', 'd'); },
     whoami() { print('ytax'); },
+    ytax() { closeTerm(); egg(); },
     sudo() { print('nice try', 'r'); },
     clear() { tout.textContent = ''; },
     exit() { closeTerm(); }
@@ -495,9 +504,235 @@
   tilde.addEventListener('click', e => { e.stopPropagation(); term.hidden ? openTerm() : closeTerm(); });
   addEventListener('keydown', e => {
     if (e.target === tin) { if (e.key === 'Escape' || e.key === '`') { e.preventDefault(); closeTerm(); } return; }
+    if (e.key.length === 1) { typed = (typed + e.key.toLowerCase()).slice(-4); if (typed === 'ytax') egg(); }
     if (e.key === '`' || e.key === '~') { e.preventDefault(); term.hidden ? openTerm() : closeTerm(); }
     else if (e.key === 'Escape') { if (!$('lightbox').hidden) $('lightbox').hidden = true; else if (view === 'post') goHome(); }
   });
+
+  /* ---------- the rose listens to the music ---------- */
+
+  let beatEnv = 0, bassAvg = 0;
+  function beatTick(dt) {
+    const b = Player.bass();
+    bassAvg += (b - bassAvg) * Math.min(1, dt * 1.5);
+    beatEnv = Math.max(Math.max(0, (b - bassAvg) * 4), beatEnv - dt * 3);
+    const v = Math.min(1, beatEnv);
+    rose.setBeat(v);
+    obj.setBeat(v * 0.6);
+  }
+
+  /* ---------- hovering a project turns the rose into its object ---------- */
+
+  let previewing = null;
+  function preview(p) {
+    if (!p || previewing === p.id || state !== 'in' || view !== 'home' || busy || idle) return;
+    previewing = p.id;
+    rose.setShape(OBJECTS.get(p.object));
+    rose.setRing(p.locked ? 'locked' : p.title);
+    rose.pulse();
+  }
+  function unpreview() {
+    if (!previewing) return;
+    previewing = null;
+    rose.setShape(OBJECTS.rose);
+    rose.setRing('');
+  }
+  panel.addEventListener('pointerover', e => {
+    const b = e.target.closest('button[data-id]');
+    if (b) preview(POSTS.find(x => x.id === b.dataset.id));
+  });
+  panel.addEventListener('pointerout', e => {
+    const to = e.relatedTarget;
+    if (!to || !to.closest || !to.closest('#panel button[data-id]')) unpreview();
+  });
+
+  /* ---------- idle: after a minute everything encrypts itself again ---------- */
+
+  let idle = false, idleK = 0, idleEls = [], idleT = 0, lastInput = performance.now();
+  function sleep() {
+    idle = true;
+    unpreview();
+    idleEls = [nameEl, ...tabs.querySelectorAll('button'), ...panel.querySelectorAll('.row span:not([data-scramble]), .about')]
+      .map(el => ({ el, orig: el.textContent, th: Array.from(el.textContent, () => Math.random()) }));
+    if (view === 'home') { rose.encrypt(); tag.classList.add('hush'); } else obj.encrypt();
+  }
+  function wake() {
+    if (!idle) return;
+    idle = false;
+    if (view === 'home') { rose.decrypt(); tag.classList.remove('hush'); }
+    else if (current && !current.locked) obj.decrypt();
+  }
+  ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(t =>
+    addEventListener(t, () => { lastInput = performance.now(); wake(); }, { passive: true, capture: true }));
+  function idleTick(now, dt) {
+    if (!idle && state === 'in' && !busy && term.hidden && now - lastInput > 60000) sleep();
+    if (!idle && idleK === 0) return;
+    idleK = Math.max(0, Math.min(1, idleK + (idle ? dt / 1.8 : -dt / 0.7)));
+    if (view !== 'home' || (idleK > 0 && now - idleT < 70)) return;
+    idleT = now;
+    for (const it of idleEls) {
+      let s = '';
+      for (let i = 0; i < it.orig.length; i++) {
+        const ch = it.orig[i];
+        s += ch !== ' ' && it.th[i] < idleK ? HEX[Math.random() * 16 | 0] : ch;
+      }
+      it.el.textContent = s;
+    }
+    if (!idle && idleK === 0) idleEls = [];
+  }
+
+  /* ---------- tab icon is a tiny live rose, title cycles like the old site ---------- */
+
+  const icon = document.createElement('link');
+  icon.rel = 'icon';
+  document.head.append(icon);
+  const ic = document.createElement('canvas');
+  ic.width = ic.height = 32;
+  const icx = ic.getContext('2d');
+  const TYPED = (() => {
+    const n = 'ytax.cc', f = [];
+    for (let i = 1; i <= n.length; i++) f.push(n.slice(0, i));
+    return f.concat([n, n, n, '0x79746178', n, n]);
+  })();
+  let tick = 0;
+  setInterval(() => {
+    tick++;
+    const src = view === 'post' ? objCv : roseCv;
+    if (src.width && (view === 'post' || state !== 'intro')) {
+      const s = Math.min(src.width, src.height) * 0.9;
+      icx.fillStyle = '#000';
+      icx.fillRect(0, 0, 32, 32);
+      icx.drawImage(src, (src.width - s) / 2, (src.height - s) / 2, s, s, 0, 0, 32, 32);
+      icon.href = ic.toDataURL('image/png');
+    }
+    document.title = idle ? hex(8)
+      : view === 'post' && current ? `${current.locked ? hex(current.title.length) : current.title} · ytax.cc`
+      : state === 'in' ? TYPED[tick % TYPED.length]
+      : 'ytax.cc';
+  }, 400);
+
+  /* ---------- reading to the end gets a little spin ---------- */
+
+  let endSeen = null;
+  new IntersectionObserver(en => {
+    if (!en[0].isIntersecting || !current || view !== 'post' || endSeen === current.id || scrollY < 200) return;
+    endSeen = current.id;
+    obj.pulse();
+    obj.setSpin(2.4);
+    setTimeout(() => obj.setSpin(0.35), 1600);
+  }, { threshold: 0.6 }).observe($('pnext'));
+
+  /* ---------- track list under the record ---------- */
+
+  const tracklist = document.createElement('div');
+  tracklist.className = 'nplist';
+  tracklist.hidden = true;
+  $('np').append(tracklist);
+  function renderList() {
+    tracklist.innerHTML = Player.tracks.map((t, i) =>
+      `<button type="button" data-i="${i}" class="${i === Player.index && Player.playing ? 'on' : ''}">` +
+      `${t.cover ? `<img src="${t.cover}" alt="">` : '<i></i>'}<span>${esc(t.title)}${t.artist ? ` <em>· ${esc(t.artist)}</em>` : ''}</span></button>`
+    ).join('') + `<button type="button" data-mute>${Player.muted ? 'unmute' : 'mute'}</button>`;
+  }
+  tracklist.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    e.stopPropagation();
+    if (b.hasAttribute('data-mute')) { Player.mute(); renderList(); return; }
+    Player.play(+b.dataset.i);
+    tracklist.hidden = true;
+  });
+  document.addEventListener('click', e => { if (!tracklist.hidden && !e.target.closest('.np')) tracklist.hidden = true; });
+  Player.on(() => { if (!tracklist.hidden) renderList(); });
+
+  /* ---------- phones: tilt to turn things ---------- */
+
+  function onTilt(e) {
+    if (e.gamma == null) return;
+    const r = Math.max(-1, Math.min(1, e.gamma / 40)) * 0.7;
+    const t = Math.max(-1, Math.min(1, (e.beta - 45) / 45)) * 0.35;
+    rose.setExt(r, t);
+    obj.setExt(r, t);
+  }
+  let tiltOn = false;
+  function askTilt() {
+    if (tiltOn || !matchMedia('(pointer: coarse)').matches) return;
+    const D = window.DeviceOrientationEvent;
+    const on = () => { tiltOn = true; addEventListener('deviceorientation', onTilt); };
+    if (D && typeof D.requestPermission === 'function') D.requestPermission().then(s => { if (s === 'granted') on(); }).catch(() => {});
+    else if (D) on();
+  }
+
+  /* ---------- type "ytax" ---------- */
+
+  let typed = '';
+  async function egg() {
+    if (busy || view !== 'home' || state !== 'in') return;
+    busy = true; skipping = false;
+    unpreview();
+    fx.start(screenPts(roseCv, rose));
+    roseCv.style.opacity = '0';
+    await hold(80);
+    fx.to(fx.text('0x79746178'));
+    fx.caption("that's ytax in hex");
+    await hold(1600);
+    fx.caption('');
+    if (!skipping) { fx.to(screenPts(roseCv, rose)); await hold(700); }
+    roseCv.style.opacity = '';
+    fx.fade(skipping);
+    busy = false; skipping = false;
+  }
+
+  /* ---------- cursor: a ring, a dot, and a short trail of hex ---------- */
+
+  let cursorTick = () => {};
+  if (matchMedia('(pointer: fine)').matches) {
+    document.documentElement.classList.add('own-cursor');
+    const c = document.createElement('canvas');
+    c.className = 'cur';
+    document.body.append(c);
+    const g = c.getContext('2d');
+    let x = 0, y = 0, rx = 0, ry = 0, lx = 0, ly = 0, cr = 9, hot = false, shown = false;
+    const trail = [];
+    const size = () => { c.width = innerWidth * dpr(); c.height = innerHeight * dpr(); };
+    size();
+    addEventListener('resize', size);
+    addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse') return;
+      x = e.clientX; y = e.clientY;
+      if (!shown) { rx = lx = x; ry = ly = y; shown = true; }
+      hot = !!(e.target.closest && e.target.closest('a, button, .row, canvas, .redact, .fig-box'));
+      if (!still && Math.hypot(x - lx, y - ly) > 18) {
+        trail.push({ x, y, t: 0, ch: HEX[Math.random() * 16 | 0] });
+        lx = x; ly = y;
+        if (trail.length > 20) trail.shift();
+      }
+    }, { passive: true });
+    document.documentElement.addEventListener('mouseleave', () => { shown = false; });
+    cursorTick = dt => {
+      g.setTransform(dpr(), 0, 0, dpr(), 0, 0);
+      g.clearRect(0, 0, innerWidth, innerHeight);
+      if (!shown) return;
+      const k = Math.min(1, dt * 18);
+      rx += (x - rx) * k; ry += (y - ry) * k;
+      g.font = '10px Consolas, "IBM Plex Mono", monospace';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#e3355f';
+      for (let i = trail.length - 1; i >= 0; i--) {
+        const p = trail[i];
+        p.t += dt;
+        if (p.t > 0.7) { trail.splice(i, 1); continue; }
+        g.globalAlpha = (1 - p.t / 0.7) * 0.6;
+        g.fillText(p.ch, p.x, p.y + p.t * 14);
+      }
+      g.globalAlpha = 1;
+      cr += ((hot ? 15 : 9) - cr) * Math.min(1, dt * 14);
+      g.beginPath(); g.arc(rx, ry, cr, 0, Math.PI * 2);
+      if (hot) { g.fillStyle = 'rgba(227,53,95,.12)'; g.fill(); }
+      g.strokeStyle = '#ff8aa4'; g.lineWidth = 1; g.stroke();
+      g.fillStyle = '#fff';
+      g.fillRect(x - 1, y - 1, 2, 2);
+    };
+  }
 
   /* ---------- routing ---------- */
 
@@ -524,6 +759,9 @@
       if (!post.hidden) { obj.frame(t, dt); progress(t); }
       fx.step(dt);
       bars();
+      beatTick(dt);
+      idleTick(now, dt);
+      cursorTick(dt);
       const c = md.querySelector('[data-cipher]');
       if (c && Math.random() < 0.2) c.textContent = hex(900);
     }
@@ -543,6 +781,7 @@
       [tag, tabs, panel, mq, tilde].forEach(el => el.classList.add('on'));
       cycleTags();
       if (Player.tracks.length) { $('np').hidden = false; npRender(); }
+      askTilt();
       open(id, true);
     } else {
       intro(false);

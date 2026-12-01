@@ -17,6 +17,7 @@
     let cloud = null, dyn = null, open = 1, openT = 1, lastOpen = -1;
     let enc = 1, encT = 1, dec = false, locked = false;
     let rot = 0.6, tilt = opt.tilt, tiltT = opt.tilt, spin = opt.spin, burst = 0, ring = opt.ring;
+    let beat = 0, extRot = 0, extTilt = 0, extRotS = 0, extTiltS = 0;
     const ptr = { x: 0, y: 0, in: false, down: false, lastX: 0, moved: 0, sx: 0, sy: 0 };
     let lit = [];
 
@@ -61,7 +62,7 @@
     function toggle() { set(!dec); }
 
     function setShape(c) {
-      if (typeof c === 'function') { dyn = c; open = openT = 0.4; lastOpen = -1; cloud = null; }
+      if (typeof c === 'function') { dyn = c; open = 0.4; openT = dec ? 1 : 0.4; lastOpen = -1; cloud = null; }
       else { dyn = null; cloud = c; }
     }
 
@@ -77,12 +78,14 @@
       if (ptr.down) rot += (ptr.x - ptr.lastX) * 0.012;
       else if (!still) rot += dt * spin * (1 + burst * 6);
       ptr.lastX = ptr.x;
-      const tt = ptr.in && !ptr.down ? 0.2 + 0.7 * (ptr.y / H) : tiltT;
+      extRotS += (extRot - extRotS) * Math.min(1, dt * 4);
+      extTiltS += (extTilt - extTiltS) * Math.min(1, dt * 4);
+      const tt = (ptr.in && !ptr.down ? 0.2 + 0.7 * (ptr.y / H) : tiltT) + extTiltS;
       tilt += (tt - tilt) * Math.min(1, dt * 3);
 
       zb.fill(-1e9); kind.fill(0);
-      const ca = Math.cos(rot), sa = Math.sin(rot), ct = Math.cos(tilt), st = Math.sin(tilt);
-      const S = Math.min(W, H * 1.3) * opt.size, cx = W / 2, cy = H * 0.5;
+      const ca = Math.cos(rot + extRotS), sa = Math.sin(rot + extRotS), ct = Math.cos(tilt), st = Math.sin(tilt);
+      const S = Math.min(W, H * 1.3) * opt.size * (1 + beat * 0.07), cx = W / 2, cy = H * 0.5;
       const R = Math.min(W, H) * 0.16, R2 = R * R;
       let lx = -0.45 + (ptr.in ? (ptr.x / W - 0.5) * 0.9 : 0), ly = -0.55, lz = 0.7;
       const ll = Math.hypot(lx, ly, lz); lx /= ll; ly /= ll; lz /= ll;
@@ -105,7 +108,7 @@
         const nx = N[i], ny = N[i + 1], nz = N[i + 2];
         const n1x = nx * ca - ny * sa, n1y = nx * sa + ny * ca, n2y = n1y * ct - nz * st, n2z = n1y * st + nz * ct;
         zb[idx] = -y2; kind[idx] = K[j];
-        lum[idx] = 0.06 + 0.94 * Math.pow(Math.abs(n1x * lx + n2y * ly + n2z * lz), 1.45);
+        lum[idx] = Math.min(1, (0.06 + 0.94 * Math.pow(Math.abs(n1x * lx + n2y * ly + n2z * lz), 1.45)) * (1 + beat * 0.25));
       }
 
       const tq = Math.floor(t * 9), front = (1 - enc) * 1.06;
@@ -179,6 +182,8 @@
       setTilt(v) { tiltT = v; },
       setSpin(v) { spin = v; },
       setRing(s) { ring = s; },
+      setBeat(v) { beat = v; },
+      setExt(r, t) { extRot = r; extTilt = t; },
       targets() { return lit; },
       get decrypted() { return dec; }
     };

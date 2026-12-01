@@ -63,6 +63,11 @@
       for (let i = 0; i < n; i++) out[i] = buf[Math.min(buf.length - 1, 1 + Math.floor(i * (buf.length - 2) / n))] / 255;
       return out;
     },
+    bass() {
+      if (!an || !playing || muted) return 0;
+      an.getByteFrequencyData(buf);
+      return (buf[1] + buf[2] + buf[3]) / 765;
+    },
     on(f) { listeners.push(f); }
   };
 })();

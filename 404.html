@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>segfault · ytax.cc</title>
+<meta name="theme-color" content="#000000">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/site.css">
+<style>
+  .crash { height: 100vh; height: 100dvh; display: flex; flex-direction: column; align-items: center; padding: 0 var(--pad-r) 0 var(--pad-l); text-align: center; overflow: hidden; }
+  .crash canvas { flex: 1 1 0; min-height: 0; width: 100%; }
+  .crash h1 { margin: 0; font-size: clamp(24px, 4vw, 40px); font-weight: 600; letter-spacing: .04em; }
+  .crash p { margin: 8px 0 0; color: var(--dim); }
+  .crash p b { color: var(--rose-hi); font-weight: 400; }
+  .crash a { display: inline-block; margin: 22px 0 max(36px, env(safe-area-inset-bottom, 0px)); color: var(--fg); text-decoration: none; border-bottom: 1px solid var(--rose); padding-bottom: 2px; }
+  .crash a:hover { color: var(--rose-hi); }
+</style>
+</head>
+<body>
+<main class="crash">
+  <canvas id="rose"></canvas>
+  <h1>segmentation fault (core dumped)</h1>
+  <p>ytax.exe tried to read <b>0x0000000000000404</b> and there was nothing there.</p>
+  <a href="/">← back to ytax.cc</a>
+</main>
+<script src="/js/objects.js"></script>
+<script src="/js/ascii.js"></script>
+<script>
+  // the rose, stuck encrypted and glitching
+  const cv = document.getElementById('rose');
+  const v = asciiView(cv, { font: 10, spin: 0.12, click: () => v.pulse() });
+  v.setShape(OBJECTS.rose);
+  v.lock(true);
+  const fit = () => { const r = cv.getBoundingClientRect(); if (r.width) v.resize(r.width, r.height, Math.min(2, devicePixelRatio || 1)); };
+  new ResizeObserver(fit).observe(cv);
+  fit();
+  setInterval(() => { if (Math.random() < 0.5) v.pulse(); }, 1800);
+  let last = performance.now();
+  (function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    v.frame(now / 1000, dt);
+    requestAnimationFrame(loop);
+  })(last);
+</script>
+</body>
+</html>
