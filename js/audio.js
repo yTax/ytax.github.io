@@ -3,6 +3,7 @@
   'use strict';
 
   let tracks = [], cur = 0, el = null, actx = null, an = null, buf = null, muted = false, playing = false;
+  let low = null, lowBuf = null;
   const listeners = [];
   const emit = () => listeners.forEach(f => f());
 
@@ -14,6 +15,10 @@
       an = actx.createAnalyser(); an.fftSize = 64; an.smoothingTimeConstant = 0.78;
       buf = new Uint8Array(an.frequencyBinCount);
       src.connect(an); an.connect(actx.destination);
+      // a second, barely smoothed analyser just for the low end, so kicks show up as kicks
+      low = actx.createAnalyser(); low.fftSize = 1024; low.smoothingTimeConstant = 0.1;
+      lowBuf = new Uint8Array(low.frequencyBinCount);
+      src.connect(low);
     } catch (e) { an = null; }
   }
 
@@ -64,9 +69,10 @@
       return out;
     },
     bass() {
-      if (!an || !playing || muted) return 0;
-      an.getByteFrequencyData(buf);
-      return (buf[1] + buf[2] + buf[3]) / 765;
+      if (!low || !playing || muted) return 0;
+      low.getByteFrequencyData(lowBuf);
+      // bins are ~43hz wide here, so 1..4 is roughly 40-170hz
+      return (lowBuf[1] + lowBuf[2] + lowBuf[3] + lowBuf[4]) / 1020;
     },
     on(f) { listeners.push(f); }
   };

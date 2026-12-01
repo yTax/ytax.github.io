@@ -85,7 +85,7 @@
 
       zb.fill(-1e9); kind.fill(0);
       const ca = Math.cos(rot + extRotS), sa = Math.sin(rot + extRotS), ct = Math.cos(tilt), st = Math.sin(tilt);
-      const S = Math.min(W, H * 1.3) * opt.size * (1 + beat * 0.07), cx = W / 2, cy = H * 0.5;
+      const S = Math.min(W, H * 1.3) * opt.size * (1 + beat * 0.09), cx = W / 2, cy = H * 0.5;
       const R = Math.min(W, H) * 0.16, R2 = R * R;
       let lx = -0.45 + (ptr.in ? (ptr.x / W - 0.5) * 0.9 : 0), ly = -0.55, lz = 0.7;
       const ll = Math.hypot(lx, ly, lz); lx /= ll; ly /= ll; lz /= ll;
@@ -183,6 +183,7 @@
       setSpin(v) { spin = v; },
       setRing(s) { ring = s; },
       setBeat(v) { beat = v; },
+      kick(v) { burst = Math.max(burst, v * 0.4); },
       setExt(r, t) { extRot = r; extTilt = t; },
       targets() { return lit; },
       get decrypted() { return dec; }

@@ -486,7 +486,7 @@
     next() { if (Player.next()) print('▶ ' + Player.current.title); else print('no tracks yet', 'd'); },
     mute() { print(Player.mute() ? 'muted' : 'unmuted', 'd'); },
     whoami() { print('ytax'); },
-    ytax() { closeTerm(); egg(); },
+    ytax() { closeTerm(); petals.toggle(); },
     sudo() { print('nice try', 'r'); },
     clear() { tout.textContent = ''; },
     exit() { closeTerm(); }
@@ -504,21 +504,26 @@
   tilde.addEventListener('click', e => { e.stopPropagation(); term.hidden ? openTerm() : closeTerm(); });
   addEventListener('keydown', e => {
     if (e.target === tin) { if (e.key === 'Escape' || e.key === '`') { e.preventDefault(); closeTerm(); } return; }
-    if (e.key.length === 1) { typed = (typed + e.key.toLowerCase()).slice(-4); if (typed === 'ytax') egg(); }
+    if (e.key.length === 1) { typed = (typed + e.key.toLowerCase()).slice(-4); if (typed === 'ytax') petals.toggle(); }
     if (e.key === '`' || e.key === '~') { e.preventDefault(); term.hidden ? openTerm() : closeTerm(); }
     else if (e.key === 'Escape') { if (!$('lightbox').hidden) $('lightbox').hidden = true; else if (view === 'post') goHome(); }
   });
 
   /* ---------- the rose listens to the music ---------- */
 
-  let beatEnv = 0, bassAvg = 0;
-  function beatTick(dt) {
+  // onset detection on the low end: a hit is a jump well above the recent average
+  let beatEnv = 0, bassAvg = 0, lastHit = 0;
+  function beatTick(now, dt) {
     const b = Player.bass();
-    bassAvg += (b - bassAvg) * Math.min(1, dt * 1.5);
-    beatEnv = Math.max(Math.max(0, (b - bassAvg) * 4), beatEnv - dt * 3);
-    const v = Math.min(1, beatEnv);
-    rose.setBeat(v);
-    obj.setBeat(v * 0.6);
+    if (b > bassAvg * 1.18 + 0.04 && now - lastHit > 180) {
+      lastHit = now;
+      beatEnv = 1;
+      rose.kick(0.6); obj.kick(0.4); petals.kick();
+    }
+    bassAvg += (b - bassAvg) * Math.min(1, dt * 3);
+    beatEnv = Math.max(0, beatEnv - dt * 4.5);
+    rose.setBeat(beatEnv);
+    obj.setBeat(beatEnv * 0.6);
   }
 
   /* ---------- hovering a project turns the rose into its object ---------- */
@@ -662,25 +667,107 @@
     else if (D) on();
   }
 
-  /* ---------- type "ytax" ---------- */
-
   let typed = '';
-  async function egg() {
-    if (busy || view !== 'home' || state !== 'in') return;
-    busy = true; skipping = false;
-    unpreview();
-    fx.start(screenPts(roseCv, rose));
-    roseCv.style.opacity = '0';
-    await hold(80);
-    fx.to(fx.text('0x79746178'));
-    fx.caption("that's ytax in hex");
-    await hold(1600);
-    fx.caption('');
-    if (!skipping) { fx.to(screenPts(roseCv, rose)); await hold(700); }
-    roseCv.style.opacity = '';
-    fx.fade(skipping);
-    busy = false; skipping = false;
-  }
+
+  /* ---------- type "ytax": the rose blows apart and its petals take over the site ---------- */
+
+  const petals = (() => {
+    const c = document.createElement('canvas');
+    c.className = 'petals';
+    document.body.append(c);
+    const g = c.getContext('2d');
+    const hintEl = document.createElement('button');
+    hintEl.type = 'button';
+    hintEl.className = 'egg-hint';
+    hintEl.hidden = true;
+    hintEl.textContent = matchMedia('(pointer: coarse)').matches ? 'tap here to put the rose back' : 'type ytax again to put the rose back';
+    document.body.append(hintEl);
+    hintEl.addEventListener('click', e => { e.stopPropagation(); toggle(); });
+
+    const CH = '@%#*+=:.o', COLS = ['#7c1b35', '#b5284b', '#e3355f', '#ff9db3'];
+    let list = [], mode = 'off', W = 0, H = 0, mx = -1e4, my = -1e4, kicked = false;
+    const size = () => { W = innerWidth; H = innerHeight; c.width = W * dpr(); c.height = H * dpr(); };
+    size();
+    addEventListener('resize', size);
+    addEventListener('pointermove', e => { mx = e.clientX; my = e.clientY; }, { passive: true });
+
+    function explode() {
+      if (mode !== 'off' || view !== 'home' || state !== 'in' || busy) return;
+      unpreview();
+      const pts = screenPts(roseCv, rose);
+      if (!pts.length) return;
+      const r = roseCv.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height * 0.45;
+      const n = W < 700 ? 120 : 200;
+      list = Array.from({ length: n }, (_, i) => {
+        const q = pts[(i * 7919) % pts.length], dx = q[0] - cx, dy = q[1] - cy, d = Math.hypot(dx, dy) || 1;
+        const sp = 350 + Math.random() * 650;
+        return {
+          x: q[0], y: q[1],
+          vx: dx / d * sp + (Math.random() - 0.5) * 120, vy: dy / d * sp - 180 - Math.random() * 200,
+          rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 8,
+          ch: CH[Math.random() * CH.length | 0], col: COLS[Math.random() * COLS.length | 0],
+          s: 9 + Math.random() * 9, ph: Math.random() * 6.28, tx: 0, ty: 0, a: 1
+        };
+      });
+      roseCv.style.opacity = '0';
+      mode = 'free';
+      setTimeout(() => { if (mode === 'free') hintEl.hidden = false; }, 900);
+    }
+
+    function restore() {
+      if (mode !== 'free') return;
+      hintEl.hidden = true;
+      if (view === 'home') {
+        const pts = screenPts(roseCv, rose);
+        list.forEach((p, i) => { const q = pts.length ? pts[(i * 7919) % pts.length] : [W / 2, H / 2]; p.tx = q[0]; p.ty = q[1]; });
+        mode = 'back';
+        setTimeout(() => { roseCv.style.opacity = ''; rose.pulse(); }, 650);
+        setTimeout(() => { mode = 'fade'; }, 950);
+      } else {
+        roseCv.style.opacity = '';
+        mode = 'fade';
+      }
+    }
+
+    function toggle() { mode === 'free' ? restore() : explode(); }
+
+    function step(dt, t) {
+      if (mode === 'off') return;
+      g.setTransform(dpr(), 0, 0, dpr(), 0, 0);
+      g.clearRect(0, 0, W, H);
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      const kick = kicked; kicked = false;
+      for (const p of list) {
+        if (mode === 'back') {
+          p.vx += (p.tx - p.x) * 18 * dt; p.vy += (p.ty - p.y) * 18 * dt;
+          p.vx *= Math.exp(-dt * 7); p.vy *= Math.exp(-dt * 7); p.vr *= Math.exp(-dt * 4);
+        } else {
+          p.vx *= Math.exp(-dt * 1.4); p.vy *= Math.exp(-dt * 1.4);
+          p.vy += 38 * dt;
+          p.vx += Math.sin(t * 1.3 + p.ph) * 26 * dt;
+          if (kick) { p.vy -= 90 + Math.random() * 120; p.vr += (Math.random() - 0.5) * 6; }
+          const dx = p.x - mx, dy = p.y - my, d2 = dx * dx + dy * dy;
+          if (d2 < 8100) { const d = Math.sqrt(d2) || 1; p.vx += dx / d * 900 * dt; p.vy += dy / d * 900 * dt; }
+          if (p.y > H + 20) { p.y = -20; p.x = Math.random() * W; p.vy = 20; }
+          if (p.x < -20) p.x = W + 20; else if (p.x > W + 20) p.x = -20;
+        }
+        if (mode === 'fade') p.a -= dt * 2.5;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+        if (p.a <= 0) continue;
+        g.save();
+        g.translate(p.x, p.y);
+        g.rotate(p.rot);
+        g.globalAlpha = p.a * (view === 'post' ? 0.45 : 0.9);
+        g.fillStyle = p.col;
+        g.font = p.s + 'px Consolas, "IBM Plex Mono", monospace';
+        g.fillText(p.ch, 0, 0);
+        g.restore();
+      }
+      if (mode === 'fade' && list.every(p => p.a <= 0)) { mode = 'off'; list = []; g.clearRect(0, 0, W, H); }
+    }
+
+    return { toggle, step, kick() { if (mode === 'free') kicked = true; } };
+  })();
 
   /* ---------- routing ---------- */
 
@@ -707,7 +794,8 @@
       if (!post.hidden) { obj.frame(t, dt); progress(t); }
       fx.step(dt);
       bars();
-      beatTick(dt);
+      beatTick(now, dt);
+      petals.step(dt, t);
       idleTick(now, dt);
       const c = md.querySelector('[data-cipher]');
       if (c && Math.random() < 0.2) c.textContent = hex(900);
