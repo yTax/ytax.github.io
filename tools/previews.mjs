@@ -64,7 +64,7 @@ function stub(p) {
   writeFileSync(join(root, 'p', p.id, 'index.html'), html);
 }
 
-card('home', { title: 'ytax', blurb: 'reverse engineering, windows internals, go backends', kicker: 'ytax.cc', object: 'rose' });
+card('home', { title: 'ytax', blurb: 'reverse engineering, cybersecurity, malware analysis', kicker: 'ytax.cc', object: 'rose' });
 for (const p of posts) {
   card(p.id, {
     title: p.title, blurb: p.locked ? p.locked : p.blurb, object: p.object, locked: p.locked ? '1' : '0',

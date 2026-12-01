@@ -15,7 +15,7 @@
     ['spotify', 'https://open.spotify.com/artist/4iyvPP3oT3dM7INRbJjdoy'],
     ['steam', 'https://steamcommunity.com/profiles/76561198855854971']
   ];
-  const TAGS = ['reverse engineering', 'windows internals', 'go backends', 'taking software apart'];
+  const TAGS = ['reverse engineering', 'cybersecurity', 'malware analysis', 'windows internals', 'taking software apart'];
   const ABOUT = "most of my time goes into reverse engineering, malware analysis and windows internals. i like taking software apart to see how it protects itself, finding where it breaks, and then writing protection that's annoying to take apart.";
 
   let POSTS = [];
