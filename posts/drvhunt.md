@@ -12,4 +12,4 @@ so i built sift, but for drivers. a python tool that checks signed windows drive
 
 ## what i found
 
-<!-- fill: results you can share -->
+a lot of drivers. what surprised me most is how many everyday drivers are vulnerable without anyone knowing. most people probably have at least one sitting on their machine right now.

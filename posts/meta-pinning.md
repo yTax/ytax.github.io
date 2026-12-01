@@ -9,5 +9,3 @@ pinning is what stops someone from reading an app's traffic through a proxy. onc
 ## the report
 
 how it was done: [[redacted:22|reported to meta, not published]]
-
-<!-- fill: when you reported it and what meta said back -->

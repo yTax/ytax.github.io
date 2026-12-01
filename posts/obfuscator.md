@@ -14,8 +14,8 @@ how each one works: [[redacted:26|summit's protection internals]]
 
 ## why build it
 
-<!-- fill: why not just buy a protector -->
+commercial protectors are studied like crazy. everyone knows how to lift them, there are public tools and writeups for most of them, so in my opinion they're often the less safe option. something nobody has seen before has to be figured out from zero.
 
 ## does it hold up
 
-<!-- fill: how you test it, e.g. throwing your own tools at it -->
+so far, yeah. everyone who tried to crack it either gave up or got flagged and banned, automatically or by hand. i also sent it around as a crackme to a bunch of reversers and it held its ground pretty well.

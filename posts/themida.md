@@ -10,10 +10,8 @@ the sample was packed with themida 3.x, which hides the real code inside its own
 
 how: [[redacted:16|keeping the tooling to myself]]
 
-<!-- fill: as much as you want to say about it, no scripts -->
-
 ## the takedown
 
 once i knew what it did and where it talked to, i wrote it up and sent it to their hosting provider. they got banned off it.
 
-<!-- fill: roughly when, how long it took, anything dumb the operators did -->
+the funny part: they virtualized a ton of the code, and then left their server and domain sitting in plain text.
