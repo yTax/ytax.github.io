@@ -6,6 +6,8 @@
   const HEX = '0123456789abcdef';
   const RAMP = '.,:;=+*xoO0#%@';
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // how far the rose opens. fully open (1) folds the outer petals down and it looks wilted.
+  const OPEN = 0.9;
 
   // colour slots. MAIN is the surface (8 shades), SEC is detail and encrypted hex, STEM is the stem and leaves.
   const MAIN = 1, SEC = 9, STEM = 14, HOT = 19, SPEC = 20, MOTE = 21, NL = 23;
@@ -121,13 +123,13 @@
     function set(d) {
       if (locked) d = false;
       dec = d; encT = d ? 0 : 1;
-      if (dyn) openT = d ? 1 : 0.4;
+      if (dyn) openT = d ? OPEN : 0.4;
       if (still) { enc = encT; open = openT; }
     }
     function toggle() { set(!dec); }
 
     function setShape(c) {
-      if (typeof c === 'function') { dyn = c; open = 0.4; openT = dec ? 1 : 0.4; lastOpen = -1; cloud = null; }
+      if (typeof c === 'function') { dyn = c; open = 0.4; openT = dec ? OPEN : 0.4; lastOpen = -1; cloud = null; }
       else { dyn = null; cloud = c; }
       stage = stageT = 0;
     }
