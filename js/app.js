@@ -21,6 +21,19 @@
   let POSTS = [];
   let view = 'home', busy = false, current = null;
 
+  // pauses inside a transition. a click during one skips straight to the end.
+  let skipping = false, skipNow = null;
+  const hold = ms => (skipping || still) ? Promise.resolve() : new Promise(r => {
+    const t = setTimeout(r, ms);
+    skipNow = () => { clearTimeout(t); r(); };
+  });
+  function skip() { if (!busy || skipping) return; skipping = true; if (skipNow) skipNow(); }
+  ['pointerdown', 'pointerup', 'click'].forEach(type => addEventListener(type, e => {
+    if (!busy) return;
+    e.stopPropagation(); e.preventDefault();
+    if (type === 'click') skip();
+  }, true));
+
   /* ---------- home ---------- */
 
   const home = $('home'), roseCv = $('rose'), hint = $('hint'), nameEl = $('name');
@@ -122,7 +135,9 @@
   const fx = (() => {
     const c = $('fx'), ctx = c.getContext('2d'), cap = $('fxcap');
     const COLS = ['#5a1424', '#a2213f', '#e3355f', '#ff9db3', '#ffe3ea'];
-    let W = 0, H = 0, N = 0, px, py, vx, vy, tx, ty, tone, on = false, alpha = 0, alphaT = 0;
+    let W = 0, H = 0, N = 0, px, py, vx, vy, tx, ty, tone, on = false, alpha = 0, alphaT = 0, fadeRate = 5;
+    let mx = -1e4, my = -1e4;
+    addEventListener('pointermove', e => { mx = e.clientX; my = e.clientY; }, { passive: true });
 
     function size() {
       W = innerWidth; H = innerHeight;
@@ -141,7 +156,7 @@
         vx[i] = (Math.random() - 0.5) * 6; vy[i] = (Math.random() - 0.5) * 6;
         tone[i] = Math.random() * 5 | 0;
       }
-      on = true; alpha = alphaT = 1;
+      on = true; alpha = alphaT = 1; fadeRate = 5;
       c.classList.add('on');
     }
     function to(pts) {
@@ -164,13 +179,15 @@
       return pts;
     }
     function caption(s) { cap.textContent = s || ''; cap.classList.toggle('on', !!s); }
-    function fade() { alphaT = 0; }
+    function fade(fast) { alphaT = 0; fadeRate = fast ? 16 : 5; }
     function step(dt) {
       if (!on) return;
-      alpha += (alphaT - alpha) * Math.min(1, dt * 5);
+      alpha += (alphaT - alpha) * Math.min(1, dt * fadeRate);
       const f = Math.min(3, dt * 60), damp = Math.pow(0.8, f);
       for (let i = 0; i < N; i++) {
         vx[i] += (tx[i] - px[i]) * 0.06 * f; vy[i] += (ty[i] - py[i]) * 0.06 * f;
+        const dx = px[i] - mx, dy = py[i] - my, d2 = dx * dx + dy * dy;
+        if (d2 < 12100) { const d = Math.sqrt(d2) || 1, k = (1 - d / 110) * 9 * f; vx[i] += dx / d * k; vy[i] += dy / d * k; }
         vx[i] *= damp; vy[i] *= damp;
         px[i] += vx[i] * Math.min(f, 1.5); py[i] += vy[i] * Math.min(f, 1.5);
       }
@@ -254,13 +271,14 @@
       return;
     }
 
+    skipping = false;
     fx.start(from);
     fromEl.classList.add(fromEl === home ? 'gone' : 'ghost');
-    await wait(120);
+    await hold(80);
     fx.to(fx.text(p.locked ? hex(p.title.length) : p.title));
     fx.caption(p.locked ? p.locked : p.blurb);
     const loading = fill(p);
-    await wait(1150);
+    await hold(680);
     await loading;
 
     home.hidden = true; home.classList.remove('gone');
@@ -269,12 +287,11 @@
     view = 'post';
     obj.frame(performance.now() / 1000, 0);
     fx.caption('');
-    fx.to(screenPts(objCv, obj));
-    await wait(850);
+    if (!skipping) { fx.to(screenPts(objCv, obj)); await hold(520); }
     post.classList.remove('ghost');
-    fx.fade();
-    setTimeout(() => obj.decrypt(), 250);
-    busy = false;
+    fx.fade(skipping);
+    setTimeout(() => obj.decrypt(), skipping ? 0 : 200);
+    busy = false; skipping = false;
   }
 
   async function goHome(instant) {
@@ -285,19 +302,19 @@
       post.hidden = true; home.hidden = false; view = 'home'; current = null;
       busy = false; return;
     }
+    skipping = false;
     fx.start(screenPts(objCv, obj));
     post.classList.add('ghost');
-    await wait(150);
+    await hold(100);
     post.hidden = true;
     home.hidden = false; home.classList.add('gone');
     scrollTo(0, 0);
     view = 'home'; current = null;
     rose.frame(performance.now() / 1000, 0);
-    fx.to(screenPts(roseCv, rose));
-    await wait(900);
+    if (!skipping) { fx.to(screenPts(roseCv, rose)); await hold(560); }
     home.classList.remove('gone');
-    fx.fade();
-    busy = false;
+    fx.fade(skipping);
+    busy = false; skipping = false;
   }
 
   $('back').addEventListener('click', () => goHome());
