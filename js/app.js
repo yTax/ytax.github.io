@@ -514,16 +514,24 @@
 
   /* ---------- the rose listens to the music ---------- */
 
-  // onset detection on the low end: a hit is a jump well above the recent average
-  let beatEnv = 0, bassAvg = 0, lastHit = 0;
+  // pulses come from the track's beat grid (see audio.js), so they land on the beat, not after it.
+  // until the grid is ready, fall back to reacting to the low end live.
+  let beatEnv = 0, bassAvg = 0, lastHit = 0, lastBeat = -1;
+  function hit(v) {
+    beatEnv = Math.max(beatEnv, v);
+    rose.kick(0.6 * v); obj.kick(0.4 * v);
+    if (v > 0.45) petals.kick();
+  }
   function beatTick(now, dt) {
-    const b = Player.bass();
-    if (b > bassAvg * 1.18 + 0.04 && now - lastHit > 180) {
-      lastHit = now;
-      beatEnv = 1;
-      rose.kick(0.6); obj.kick(0.4); petals.kick();
+    const g = Player.beat();
+    if (g) {
+      if (g.k !== lastBeat) { lastBeat = g.k; if (g.s > 0.3) hit(0.3 + 0.7 * g.s); }
+    } else {
+      lastBeat = -1;
+      const b = Player.bass();
+      if (b > bassAvg * 1.18 + 0.04 && now - lastHit > 180) { lastHit = now; hit(1); }
+      bassAvg += (b - bassAvg) * Math.min(1, dt * 3);
     }
-    bassAvg += (b - bassAvg) * Math.min(1, dt * 3);
     beatEnv = Math.max(0, beatEnv - dt * 4.5);
     rose.setBeat(beatEnv);
     obj.setBeat(beatEnv * 0.6);

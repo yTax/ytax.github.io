@@ -35,11 +35,92 @@
     step();
   }
 
+  // ---- beat grid ----
+  // the track is decoded once and analysed in a worker: spectral flux for onsets, autocorrelation for the
+  // tempo, then the exact period and phase that put the most hits on the grid across the whole song.
+  // half-time feels get the double-time grid, and each beat remembers how hard it actually hits.
+  const grids = {};
+  const WORKER = `
+    onmessage = e => {
+      const x = e.data, sr = 11025, N = 1024, hop = 128, fps = sr / hop, frames = Math.floor((x.length - N) / hop);
+      const win = new Float32Array(N); for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+      const re = new Float32Array(N), im = new Float32Array(N), bits = Math.log2(N), rev = new Uint32Array(N);
+      for (let i = 0; i < N; i++) { let r = 0; for (let k = 0; k < bits; k++) r |= ((i >> k) & 1) << (bits - 1 - k); rev[i] = r; }
+      const cs = new Float32Array(N / 2), sn = new Float32Array(N / 2);
+      for (let i = 0; i < N / 2; i++) { cs[i] = Math.cos(2 * Math.PI * i / N); sn[i] = -Math.sin(2 * Math.PI * i / N); }
+      const B = 200; let prev = new Float32Array(B), cur = new Float32Array(B);
+      const raw = new Float32Array(frames);
+      for (let f = 0; f < frames; f++) {
+        for (let i = 0; i < N; i++) { re[rev[i]] = x[f * hop + i] * win[i]; im[rev[i]] = 0; }
+        for (let size = 2; size <= N; size <<= 1) {
+          const half = size >> 1, st = N / size;
+          for (let s = 0; s < N; s += size) for (let k = 0; k < half; k++) {
+            const t = k * st, a = s + k, b = a + half;
+            const tr = re[b] * cs[t] - im[b] * sn[t], ti = re[b] * sn[t] + im[b] * cs[t];
+            re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+          }
+        }
+        let flux = 0;
+        for (let k = 1; k <= B; k++) { cur[k - 1] = Math.log1p(10 * Math.hypot(re[k], im[k])); const d = cur[k - 1] - prev[k - 1]; if (d > 0) flux += d; }
+        raw[f] = flux; const t = prev; prev = cur; cur = t;
+      }
+      const n = frames, on = new Float32Array(n);
+      for (let f = 0; f < n; f++) { let m = 0, c = 0; for (let d = -16; d <= 16; d++) { const v = raw[f + d]; if (v !== undefined) { m += v; c++; } } on[f] = Math.max(0, raw[f] - m / c); }
+      const score = (p, ph) => { let s = 0; for (let b = ph; b < n - 2; b += p) { const i = Math.round(b); s += Math.max(on[i - 1] || 0, on[i], on[i + 1]); } return s; };
+      let lag0 = 0, best = -1;
+      for (let lag = Math.floor(fps * 60 / 190); lag <= Math.ceil(fps); lag++) {
+        let s = 0; for (let i = lag; i < n; i++) s += on[i] * on[i - lag];
+        s *= Math.exp(-0.5 * Math.pow(Math.log2(60 * fps / lag / 120), 2));
+        if (s > best) { best = s; lag0 = lag; }
+      }
+      let P = lag0, phase = 0, top = -1;
+      for (let p = lag0 - 1.5; p <= lag0 + 1.5; p += 0.01) for (let ph = 0; ph < p; ph += 1) { const s = score(p, ph); if (s > top) { top = s; P = p; phase = ph; } }
+      if (60 * fps / P < 100) {
+        const h = P / 2; top = -1;
+        for (let p = h - 0.5; p <= h + 0.5; p += 0.005) for (let ph = 0; ph < p; ph += 0.5) { const s = score(p, ph); if (s > top) { top = s; P = p; phase = ph; } }
+      }
+      const beats = Math.floor((n - phase) / P), str = new Float32Array(beats);
+      for (let k = 0; k < beats; k++) { const i = Math.round(phase + k * P); let m = 0; for (let d = -2; d <= 2; d++) m = Math.max(m, on[i + d] || 0); str[k] = m; }
+      const ref = Array.from(str).sort((a, b) => a - b)[Math.floor(beats * 0.9)] || 1;
+      for (let k = 0; k < beats; k++) str[k] = Math.min(1, str[k] / ref);
+      postMessage({ bpm: +(60 * fps / P).toFixed(2), period: P / fps, offset: phase / fps, s: str });
+    };`;
+
+  async function analyse(t) {
+    if (!t || grids[t.src] !== undefined) return grids[t && t.src];
+    grids[t.src] = null;
+    const key = 'beatgrid:v2:' + t.src;
+    try { const c = JSON.parse(localStorage.getItem(key) || 'null'); if (c) { c.s = Float32Array.from(c.s); grids[t.src] = c; return c; } } catch (e) {}
+    try {
+      const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      const full = await new Off(1, 44100, 44100).decodeAudioData(await (await fetch(t.src)).arrayBuffer());
+      const sr = 11025, off = new Off(1, Math.ceil(full.duration * sr), sr);
+      const src = off.createBufferSource(); src.buffer = full; src.connect(off.destination); src.start();
+      const x = (await off.startRendering()).getChannelData(0).slice();
+      const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }));
+      const g = await new Promise((ok, bad) => {
+        const w = new Worker(url);
+        w.onmessage = e => { w.terminate(); ok(e.data); };
+        w.onerror = err => { w.terminate(); bad(err); };
+        w.postMessage(x, [x.buffer]);
+      });
+      URL.revokeObjectURL(url);
+      if (t.bpm) { g.bpm = t.bpm; g.period = 60 / t.bpm; }
+      if (t.offset != null) g.offset = t.offset;
+      grids[t.src] = g;
+      try { localStorage.setItem(key, JSON.stringify({ bpm: g.bpm, period: g.period, offset: g.offset, s: Array.from(g.s, v => +v.toFixed(2)) })); } catch (e) {}
+      return g;
+    } catch (e) {
+      return null;
+    }
+  }
+
   function play(i) {
     if (!tracks.length) return false;
     cur = (i + tracks.length) % tracks.length;
     if (!el) { el = new Audio(); el.preload = 'auto'; el.addEventListener('ended', () => play(cur + 1)); }
     el.src = tracks[cur].src; el.volume = 0; el.muted = muted;
+    analyse(tracks[cur]);
     graph();
     if (actx && actx.state === 'suspended') actx.resume();
     el.play().then(() => { playing = true; fadeIn(); emit(); }).catch(() => { playing = false; emit(); });
@@ -70,6 +151,16 @@
       for (let i = 0; i < n; i++) out[i] = buf[Math.min(buf.length - 1, 1 + Math.floor(i * (buf.length - 2) / n))] / 255;
       return out;
     },
+    // where the song is right now in beats: { k: beat index, s: how hard it hits } or null
+    beat() {
+      const t = tracks[cur], g = t && grids[t.src];
+      if (!g || !el || !playing || muted || el.paused) return null;
+      const heard = el.currentTime - ((actx && (actx.outputLatency || actx.baseLatency)) || 0);
+      const k = Math.floor((heard - g.offset) / g.period);
+      if (k < 0) return null;
+      return { k, s: g.s[k] != null ? g.s[k] : 0.5, bpm: g.bpm };
+    },
+    analyse,
     muffle(on) {
       if (!lp) return;
       lp.frequency.setTargetAtTime(on ? 480 : 20000, actx.currentTime, on ? 0.7 : 0.25);
