@@ -487,7 +487,7 @@
   const term = $('term'), tout = $('termout'), tin = $('termin');
   const print = (s, cls) => { tout.insertAdjacentHTML('beforeend', (cls ? `<span class="${cls}">${esc(s)}</span>` : esc(s)) + '\n'); tout.scrollTop = tout.scrollHeight; };
   const CMDS = {
-    help() { print('ls · open <post> · cat <post> · grep <word> · visualize · encrypt · decrypt · tracks · play [n] · next · mute · ytax · whoami · clear · exit', 'd'); },
+    help() { print('ls · open <post> · cat <post> · grep <word> · visualize · encrypt · decrypt · tracks · play [n] · next · mute · ytax · whoami · strings · clear · exit', 'd'); },
     ls() { POSTS.forEach(p => print(`${p.kind.padEnd(9)} ${p.locked ? hex(p.title.length) : p.id}`)); },
     open(a) { const p = POSTS.find(x => x.id === a[0] || x.title === a[0]); if (!p) return print('no such post. try ls', 'r'); closeTerm(); open(p.id); },
     tracks() { if (!Player.tracks.length) return print('no tracks yet', 'd'); Player.tracks.forEach((t, i) => print(`${i + 1}. ${t.title}${i === Player.index && Player.playing ? '  ← playing' : ''}`)); },
@@ -495,6 +495,11 @@
     next() { if (Player.next()) print('▶ ' + Player.current.title); else print('no tracks yet', 'd'); },
     mute() { print(Player.mute() ? 'muted' : 'unmuted', 'd'); },
     whoami() { print('ytax'); },
+    strings(a) {
+      if (a[0] !== 'rose') return print('strings: ' + (a[0] || '') + ': no such file. try strings rose', 'r');
+      ['.text', '.rdata', 'GCC: (GNU) 13.2.0', 'petal_count=31'].forEach(l => print(l, 'd'));
+      ['try typing ytax on the home page', 'press v', 'shake your phone'].forEach(l => print(l));
+    },
     async cat(a) {
       const p = POSTS.find(x => x.id === a[0]);
       if (!p) return print('cat: ' + (a[0] || '') + ': no such post. try ls', 'r');
