@@ -413,12 +413,11 @@
   /* ---------- now playing ---------- */
 
   const npBars = $('npbars'), npTitle = $('nptitle');
-  const BARS = '▁▂▃▄▅▆▇█';
   npBars.addEventListener('click', () => Player.mute());
   npTitle.addEventListener('click', () => (Player.playing ? Player.next() : Player.start()));
   const disc = document.createElement('button');
   disc.type = 'button'; disc.className = 'disc'; disc.setAttribute('aria-label', 'play or mute');
-  $('np').prepend(disc);
+  $('np').append(disc);
   disc.addEventListener('click', () => (Player.playing ? Player.mute() : Player.start()));
   function npRender() {
     const t = Player.current || Player.tracks[0];
@@ -433,10 +432,20 @@
     npBars.setAttribute('aria-label', Player.muted ? 'unmute' : 'mute');
   }
   Player.on(npRender);
+  const eq = npBars.querySelector('canvas'), eqx = eq.getContext('2d');
+  eq.width = 30 * dpr(); eq.height = 14 * dpr();
+  const lvl = new Float32Array(6);
   function bars() {
     if ($('np').hidden) return;
-    const v = Player.bars(10);
-    npBars.textContent = v.map(x => BARS[Math.min(7, x * 8 | 0)]).join('');
+    const v = Player.bars(6), d = dpr();
+    eqx.setTransform(d, 0, 0, d, 0, 0);
+    eqx.clearRect(0, 0, 30, 14);
+    eqx.fillStyle = Player.muted || !Player.playing ? '#3d3838' : '#e3355f';
+    for (let i = 0; i < 6; i++) {
+      lvl[i] += (v[i] - lvl[i]) * 0.35;
+      const h = Math.max(2, Math.round(lvl[i] * 14));
+      eqx.fillRect(i * 5, 14 - h, 3, h);
+    }
   }
 
   /* ---------- hidden terminal ---------- */

@@ -134,18 +134,20 @@ button, input { font: inherit; color: inherit; }
 .progress { position: fixed; right: var(--pad-r); bottom: 12px; z-index: 6; color: var(--mute); font-size: 12px; letter-spacing: .06em; white-space: pre; pointer-events: none; }
 .progress b { color: var(--rose-hi); font-weight: 400; }
 
-/* now playing */
-.np { position: fixed; left: var(--pad-l); bottom: 10px; z-index: 30; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--dim); }
-.np button { background: none; border: 0; padding: 4px 0; cursor: pointer; color: inherit; }
-.np .bars { color: var(--rose); letter-spacing: 1px; font-size: 13px; min-width: 10ch; text-align: left; }
-.np .bars.muted { color: var(--mute); }
+/* now playing: top right, out of the way */
+.np { position: fixed; top: max(12px, env(safe-area-inset-top, 0px)); right: var(--pad-r); z-index: 30; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--dim); }
+.np button { background: none; border: 0; padding: 0; cursor: pointer; color: inherit; }
+.np .title { max-width: 26ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np .title:hover { color: var(--fg); }
 .np .title span { color: var(--mute); }
-.np .disc { position: relative; width: 34px; height: 34px; padding: 0; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 1px #2a2626; animation: spin 5s linear infinite paused; }
+.np .bars { display: flex; align-items: center; height: 28px; }
+.np .bars canvas { width: 30px; height: 14px; display: block; }
+.np .disc { position: relative; width: 28px; height: 28px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 1px #2a2626; animation: spin 5s linear infinite paused; }
 .np .disc img { display: block; width: 100%; height: 100%; object-fit: cover; filter: grayscale(.35) contrast(1.05); }
-.np .disc::after { content: ""; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: #000; box-shadow: 0 0 0 1px var(--rose); }
+.np .disc::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #000; box-shadow: 0 0 0 1px var(--rose); }
 .np.playing .disc { animation-play-state: running; }
 @keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 520px) { .np .title { max-width: 14ch; } .crumb { display: none; } }
 
 /* terminal */
 .term { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; height: min(60vh, 440px); display: flex; flex-direction: column; background: rgba(4, 3, 3, .97); border-top: 1px solid var(--rose); padding: 12px var(--pad-r) calc(12px + env(safe-area-inset-bottom, 0px)) var(--pad-l); font-size: 13px; }
