@@ -15,10 +15,9 @@
 
 html { background: var(--bg); color: var(--fg); }
 body { margin: 0; font: 14px/1.7 var(--mono); -webkit-font-smoothing: antialiased; }
-/* background: plain black with a glow behind the rose */
+/* background: plain black */
 body { background: var(--bg); }
 .home, .post { position: relative; z-index: 1; }
-.home::before { content: ""; position: absolute; left: 50%; top: 32%; width: 80vmin; height: 80vmin; transform: translate(-50%, -50%); background: radial-gradient(circle, rgba(227, 53, 95, .09), transparent 62%); pointer-events: none; z-index: 0; }
 * { box-sizing: border-box; scrollbar-width: none; }
 ::-webkit-scrollbar { display: none; }
 ::selection { background: var(--rose); color: #000; }
