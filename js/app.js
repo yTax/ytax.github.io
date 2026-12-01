@@ -40,7 +40,7 @@
   const tag = $('tag'), tabs = $('tabs'), panel = $('panel'), mq = $('mq'), tilde = $('tilde');
   let state = 'intro';
 
-  const rose = asciiView(roseCv, { font: 10, motes: 150, sway: 0.014, puff: 0.08, bloom: 0.55, click: () => (state === 'bud' ? enter() : rose.toggle()) });
+  const rose = asciiView(roseCv, { font: 10, tilt: 0.7, motes: 150, sway: 0.014, puff: 0.08, bloom: 0.55, click: () => (state === 'bud' ? enter() : rose.toggle()) });
   rose.setShape(OBJECTS.rose);
   fit(roseCv, rose);
 

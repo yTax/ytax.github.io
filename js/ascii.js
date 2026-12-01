@@ -44,11 +44,11 @@
     let W = 0, H = 0, px = 1, g = null;
     let zb, kind, lum, spc, chars, lvl, rnd, rev, rowMask, minC, maxC, buf;
     let cloud = null, dyn = null, open = 1, openT = 1, lastOpen = -1;
-    let enc = 1, encT = 1, dec = false, locked = false, glinted = false, sweep = 9;
+    let enc = 1, encT = 1, dec = false, locked = false;
     let rot = 0.6, tilt = opt.tilt, tiltT = opt.tilt, spin = opt.spin, burst = 0, ring = opt.ring;
     let beat = 0, extRot = 0, extTilt = 0, extRotS = 0, extTiltS = 0;
     let stage = 0, stageT = 0, pox = new Float32Array(1), poy = pox, poz = pox, por = pox;
-    const ptr = { x: 0, y: 0, in: false, down: false, lastX: 0, moved: 0, sx: 0, sy: 0 };
+    const ptr = { x: 0, y: 0, in: false, down: false, lastX: 0, lastY: 0, moved: 0, sx: 0, sy: 0 };
     let lit = [];
 
     // dust: radius, angle, height, speed, phase
@@ -110,7 +110,7 @@
     const local = e => { const r = canvas.getBoundingClientRect(); ptr.x = (e.clientX - r.left) / r.width * W; ptr.y = (e.clientY - r.top) / r.height * H; };
     canvas.addEventListener('pointermove', e => { local(e); ptr.in = true; if (ptr.down) ptr.moved = Math.max(ptr.moved, Math.hypot(ptr.x - ptr.sx, ptr.y - ptr.sy)); });
     canvas.addEventListener('pointerleave', () => { ptr.in = false; ptr.down = false; });
-    canvas.addEventListener('pointerdown', e => { local(e); ptr.in = true; ptr.down = true; ptr.moved = 0; ptr.sx = ptr.x; ptr.sy = ptr.y; ptr.lastX = ptr.x; });
+    canvas.addEventListener('pointerdown', e => { local(e); ptr.in = true; ptr.down = true; ptr.moved = 0; ptr.sx = ptr.x; ptr.sy = ptr.y; ptr.lastX = ptr.x; ptr.lastY = ptr.y; });
     canvas.addEventListener('pointerup', e => {
       ptr.down = false;
       if (ptr.moved < 6) (opt.click || toggle)();
@@ -140,16 +140,13 @@
       if (!cloud) return;
       enc += (encT - enc) * Math.min(1, dt * (dec ? 0.9 : 2.4));
       burst = Math.max(0, burst - dt * 1.4);
-      // a glint runs across once the decrypt finishes
-      if (dec && enc < 0.05 && !glinted) { glinted = true; sweep = -0.4; }
-      if (!dec) glinted = false;
-      if (sweep < 2) sweep += dt * (still ? 99 : 0.85);
-      if (ptr.down) rot += (ptr.x - ptr.lastX) * 0.012;
+      // drag sideways to spin it, up and down to look at it from the side or from above
+      if (ptr.down) { rot += (ptr.x - ptr.lastX) * 0.012; tiltT = Math.max(0.1, Math.min(1.45, tiltT + (ptr.y - ptr.lastY) * 0.008)); }
       else if (!still) rot += dt * spin * (1 + burst * 6);
-      ptr.lastX = ptr.x;
+      ptr.lastX = ptr.x; ptr.lastY = ptr.y;
       extRotS += (extRot - extRotS) * Math.min(1, dt * 4);
       extTiltS += (extTilt - extTiltS) * Math.min(1, dt * 4);
-      const tt = (ptr.in && !ptr.down ? 0.2 + 0.7 * (ptr.y / H) : tiltT) + extTiltS;
+      const tt = tiltT + extTiltS;
       tilt += (tt - tilt) * Math.min(1, dt * 3);
 
       zb.fill(-1e9); kind.fill(0);
@@ -241,8 +238,6 @@
           }
         }
         if (spc[i] > 0.6) L = k === 1 ? SPEC : top;
-        const gp = c / cols + r / rows * 0.4 - sweep;
-        if (gp > -0.035 && gp < 0.035) L = SPEC;
         chars[i] = chr; mark(i, r, c, L);
       }
 
@@ -312,7 +307,7 @@
       decrypt() { set(true); },
       encrypt() { set(false); },
       lock(v) { locked = v; if (v) set(false); },
-      pulse() { burst = 1; sweep = -0.4; },
+      pulse() { burst = 1; },
       setTilt(v) { tiltT = v; },
       setSpin(v) { spin = v; },
       setRing(s) { ring = s; },
