@@ -1,7 +1,7 @@
 [
   {"id": "sift", "kind": "projects", "title": "sift", "blurb": "finding vulns in open source code, at scale", "object": "lens", "date": "oct 2026", "tags": "go · mcp"},
-  {"id": "summit", "kind": "projects", "title": "summit", "blurb": "founder, lead dev. windows client + go backend", "object": "peak", "date": "aug 2026", "tags": "c++20 · go"},
-  {"id": "titan", "kind": "projects", "title": "titan", "blurb": "co-founder, lead dev since 2024", "object": "planet", "date": "2024", "tags": "go · react"},
+  {"id": "summit", "kind": "projects", "title": "summit", "blurb": "lead dev. windows client + go backend", "object": "peak", "date": "aug 2026", "tags": "c++20 · go"},
+  {"id": "titan", "kind": "projects", "title": "titan", "blurb": "lead dev. windows client + go backend", "object": "planet", "date": "2024", "tags": "go · react"},
   {"id": "drvhunt", "kind": "projects", "title": "drvhunt", "blurb": "triage for signed windows drivers that hand out physical memory", "object": "chip", "date": "nov 2026", "tags": "python · mcp"},
   {"id": "ytaxinfra", "kind": "projects", "title": "ytaxinfra", "blurb": "the go security lib my backends run on", "object": "stack", "date": "nov 2026", "tags": "go"},
   {"id": "passkeys", "kind": "projects", "title": "passkeys", "blurb": "a headless webauthn authenticator, from the spec", "object": "key", "tags": "go"},
