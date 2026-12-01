@@ -682,58 +682,6 @@
     busy = false; skipping = false;
   }
 
-  /* ---------- cursor: a ring, a dot, and a short trail of hex ---------- */
-
-  let cursorTick = () => {};
-  if (matchMedia('(pointer: fine)').matches) {
-    document.documentElement.classList.add('own-cursor');
-    const c = document.createElement('canvas');
-    c.className = 'cur';
-    document.body.append(c);
-    const g = c.getContext('2d');
-    let x = 0, y = 0, rx = 0, ry = 0, lx = 0, ly = 0, cr = 9, hot = false, shown = false;
-    const trail = [];
-    const size = () => { c.width = innerWidth * dpr(); c.height = innerHeight * dpr(); };
-    size();
-    addEventListener('resize', size);
-    addEventListener('pointermove', e => {
-      if (e.pointerType !== 'mouse') return;
-      x = e.clientX; y = e.clientY;
-      if (!shown) { rx = lx = x; ry = ly = y; shown = true; }
-      hot = !!(e.target.closest && e.target.closest('a, button, .row, canvas, .redact, .fig-box'));
-      if (!still && Math.hypot(x - lx, y - ly) > 18) {
-        trail.push({ x, y, t: 0, ch: HEX[Math.random() * 16 | 0] });
-        lx = x; ly = y;
-        if (trail.length > 20) trail.shift();
-      }
-    }, { passive: true });
-    document.documentElement.addEventListener('mouseleave', () => { shown = false; });
-    cursorTick = dt => {
-      g.setTransform(dpr(), 0, 0, dpr(), 0, 0);
-      g.clearRect(0, 0, innerWidth, innerHeight);
-      if (!shown) return;
-      const k = Math.min(1, dt * 18);
-      rx += (x - rx) * k; ry += (y - ry) * k;
-      g.font = '10px Consolas, "IBM Plex Mono", monospace';
-      g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillStyle = '#e3355f';
-      for (let i = trail.length - 1; i >= 0; i--) {
-        const p = trail[i];
-        p.t += dt;
-        if (p.t > 0.7) { trail.splice(i, 1); continue; }
-        g.globalAlpha = (1 - p.t / 0.7) * 0.6;
-        g.fillText(p.ch, p.x, p.y + p.t * 14);
-      }
-      g.globalAlpha = 1;
-      cr += ((hot ? 15 : 9) - cr) * Math.min(1, dt * 14);
-      g.beginPath(); g.arc(rx, ry, cr, 0, Math.PI * 2);
-      if (hot) { g.fillStyle = 'rgba(227,53,95,.12)'; g.fill(); }
-      g.strokeStyle = '#ff8aa4'; g.lineWidth = 1; g.stroke();
-      g.fillStyle = '#fff';
-      g.fillRect(x - 1, y - 1, 2, 2);
-    };
-  }
-
   /* ---------- routing ---------- */
 
   let ownHash = false;
@@ -761,7 +709,6 @@
       bars();
       beatTick(dt);
       idleTick(now, dt);
-      cursorTick(dt);
       const c = md.querySelector('[data-cipher]');
       if (c && Math.random() < 0.2) c.textContent = hex(900);
     }
