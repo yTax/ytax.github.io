@@ -979,47 +979,6 @@
     return { toggle, step, kick() { if (mode === 'free') kicked = true; } };
   })();
 
-  /* ---------- optional background: the page's own code scrolling by as a hex dump. preview with ?bg=hex ---------- */
-
-  const hexbg = (() => {
-    if (!/[?&]bg=hex\b/.test(location.search)) return { step() {} };
-    document.documentElement.classList.add('bg-hex');
-    const c = document.createElement('canvas');
-    c.className = 'bghex';
-    document.body.prepend(c);
-    const g = c.getContext('2d');
-    let bytes = new TextEncoder().encode(document.documentElement.outerHTML);
-    fetch('js/app.js').then(r => r.text()).then(t => { bytes = new TextEncoder().encode(t); }).catch(() => {});
-    let W = 0, H = 0, off = 0, glow = 0;
-    const size = () => { W = innerWidth; H = innerHeight; c.width = W * dpr(); c.height = H * dpr(); };
-    size();
-    addEventListener('resize', size);
-    const LH = 17, COLW = 610;
-    return {
-      step(dt, beat) {
-        glow = Math.max(beat, glow - dt * 3);
-        off += dt * 7;
-        g.setTransform(dpr(), 0, 0, dpr(), 0, 0);
-        g.clearRect(0, 0, W, H);
-        g.font = '12px Consolas, "IBM Plex Mono", monospace';
-        g.textBaseline = 'top';
-        g.fillStyle = `rgba(228, 227, 227, ${0.045 + glow * 0.05})`;
-        const cols = Math.max(1, Math.floor(W / COLW)), x0 = (W - cols * COLW) / 2 + 10;
-        const first = Math.floor(off / LH), y0 = -(off % LH), rows = Math.ceil(H / LH) + 1;
-        for (let k = 0; k < cols; k++) for (let r = 0; r < rows; r++) {
-          const base = ((first + r) * 16 + k * 4096) % bytes.length;
-          let h = '', a = '';
-          for (let j = 0; j < 16; j++) {
-            const v = bytes[(base + j) % bytes.length];
-            h += v.toString(16).padStart(2, '0') + (j === 7 ? '  ' : ' ');
-            a += v >= 32 && v < 127 ? String.fromCharCode(v) : '.';
-          }
-          g.fillText(base.toString(16).padStart(8, '0') + '  ' + h + ' ' + a, x0 + k * COLW, y0 + r * LH);
-        }
-      }
-    };
-  })();
-
   /* ---------- routing ---------- */
 
   let ownHash = false;
@@ -1046,7 +1005,6 @@
       fx.step(dt);
       bars();
       beatTick(now, dt);
-      hexbg.step(dt, beatEnv);
       petals.step(dt, t);
       idleTick(now, dt);
       const c = md.querySelector('[data-cipher]');

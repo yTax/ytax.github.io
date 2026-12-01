@@ -15,11 +15,8 @@
 
 html { background: var(--bg); color: var(--fg); }
 body { margin: 0; font: 14px/1.7 var(--mono); -webkit-font-smoothing: antialiased; }
-/* background: black with a warm vignette, a very faint dot grid, and a glow behind the rose */
+/* background: black with a warm vignette and a glow behind the rose */
 body { background: radial-gradient(ellipse 120% 90% at 50% 40%, #000 52%, #0d0708 100%) fixed; }
-body::before { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none; background-image: radial-gradient(circle, rgba(255, 255, 255, .045) 1px, transparent 1.4px); background-size: 22px 22px; }
-html.bg-hex body::before { display: none; }
-.bghex { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
 .home, .post { position: relative; z-index: 1; }
 .home::before { content: ""; position: absolute; left: 50%; top: 32%; width: 80vmin; height: 80vmin; transform: translate(-50%, -50%); background: radial-gradient(circle, rgba(227, 53, 95, .09), transparent 62%); pointer-events: none; z-index: 0; }
 * { box-sizing: border-box; scrollbar-width: none; }
