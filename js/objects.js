@@ -134,7 +134,7 @@
       rosePt(a / (NX - 1), T0 + (T1 - T0) * b / (NT - 1), o, P, (a * NT + b) * 3);
       // inner petals and petal bases sit in shadow, the outer edges catch the light
       const x = a / (NX - 1), inner = b / (NT - 1);
-      A[a * NT + b] = (0.35 + 0.65 * Math.sqrt(1 - inner)) * (0.4 + 0.6 * Math.pow(x, 0.7)) * (x > 0.9 ? 1.25 : 1);
+      A[a * NT + b] = (0.7 + 0.3 * Math.sqrt(1 - inner)) * (0.65 + 0.35 * Math.sqrt(x));
     }
     for (let a = 0; a < NX; a++) for (let b = 0; b < NT; b++) {
       const i = (a * NT + b) * 3, s1 = a < NX - 1 ? 1 : -1, s2 = b < NT - 1 ? 1 : -1;

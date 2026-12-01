@@ -22,6 +22,7 @@
       edge: 0.45,   // depth jump (object units) where one surface overlaps another, drawn as an outline
       outline: false, // also outline the silhouette
       gamma: 1.4,   // contrast of the shading
+      spec: 1,      // white highlights where the light glints
       bloom: 0.5,   // glow strength
       motes: 0,     // dust floating around the object
       sway: 0,      // petals breathing
@@ -238,7 +239,7 @@
             L = Math.min(top, L + 2);
           }
         }
-        if (spc[i] > 0.6) L = k === 1 ? SPEC : top;
+        if (opt.spec && spc[i] > 0.6) L = k === 1 ? SPEC : top;
         chars[i] = chr; mark(i, r, c, L);
       }
 
