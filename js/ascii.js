@@ -49,7 +49,7 @@
     let cloud = null, dyn = null, open = 1, openT = 1, lastOpen = -1;
     let enc = 1, encT = 1, dec = false, locked = false;
     let rot = 0.6, tilt = opt.tilt, tiltT = opt.tilt, spin = opt.spin, burst = 0, ring = opt.ring;
-    let beat = 0, swayT = opt.sway, swayC = opt.sway, extRot = 0, extTilt = 0, extRotS = 0, extTiltS = 0;
+    let fling = 0, beat = 0, swayT = opt.sway, swayC = opt.sway, extRot = 0, extTilt = 0, extRotS = 0, extTiltS = 0;
     let stage = 0, stageT = 0, pox = new Float32Array(1), poy = pox, poz = pox, por = pox;
     const ptr = { x: 0, y: 0, in: false, down: false, lastX: 0, moved: 0, sx: 0, sy: 0 };
     let lit = [];
@@ -113,7 +113,7 @@
     const local = e => { const r = canvas.getBoundingClientRect(); ptr.x = (e.clientX - r.left) / r.width * W; ptr.y = (e.clientY - r.top) / r.height * H; };
     canvas.addEventListener('pointermove', e => { local(e); ptr.in = true; if (ptr.down) ptr.moved = Math.max(ptr.moved, Math.hypot(ptr.x - ptr.sx, ptr.y - ptr.sy)); });
     canvas.addEventListener('pointerleave', () => { ptr.in = false; ptr.down = false; });
-    canvas.addEventListener('pointerdown', e => { local(e); ptr.in = true; ptr.down = true; ptr.moved = 0; ptr.sx = ptr.x; ptr.sy = ptr.y; ptr.lastX = ptr.x; });
+    canvas.addEventListener('pointerdown', e => { local(e); ptr.in = true; ptr.down = true; ptr.moved = 0; ptr.sx = ptr.x; ptr.sy = ptr.y; ptr.lastX = ptr.x; fling = 0; });
     canvas.addEventListener('pointerup', e => {
       ptr.down = false;
       if (ptr.moved < 6) (opt.click || toggle)();
@@ -143,9 +143,15 @@
       if (!cloud) return;
       enc += (encT - enc) * Math.min(1, dt * (dec ? 0.9 : 2.4));
       burst = Math.max(0, burst - dt * 1.4);
-      // drag sideways to spin it
-      if (ptr.down) rot += (ptr.x - ptr.lastX) * 0.012;
-      else if (!still) rot += dt * spin * (1 + burst * 6);
+      // drag sideways to spin it. let go mid-drag and it keeps going, then settles back to its normal spin.
+      if (ptr.down) {
+        const d = (ptr.x - ptr.lastX) * 0.012;
+        rot += d;
+        if (dt > 0) fling += (Math.max(-14, Math.min(14, d / dt)) - fling) * Math.min(1, dt * 18);
+      } else {
+        if (!still) rot += dt * spin * (1 + burst * 6);
+        if (fling) { rot += fling * dt; fling *= Math.exp(-dt * 1.4); if (Math.abs(fling) < 0.02) fling = 0; }
+      }
       ptr.lastX = ptr.x;
       extRotS += (extRot - extRotS) * Math.min(1, dt * 4);
       extTiltS += (extTilt - extTiltS) * Math.min(1, dt * 4);
