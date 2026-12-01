@@ -338,6 +338,7 @@
         activeChap = i;
         chapEl.querySelectorAll('button').forEach((b, k) => b.classList.toggle('on', k === i));
         obj.pulse();
+        obj.setStage(i);
         obj.setTilt(0.32 + (i % 4) * 0.16);
         obj.setSpin(0.3 + (i % 3) * 0.15);
       });
@@ -478,7 +479,7 @@
   const term = $('term'), tout = $('termout'), tin = $('termin');
   const print = (s, cls) => { tout.insertAdjacentHTML('beforeend', (cls ? `<span class="${cls}">${esc(s)}</span>` : esc(s)) + '\n'); tout.scrollTop = tout.scrollHeight; };
   const CMDS = {
-    help() { print('ls · open <post> · tracks · play [n] · next · mute · whoami · clear · exit', 'd'); },
+    help() { print('ls · open <post> · encrypt · decrypt · tracks · play [n] · next · mute · ytax · whoami · clear · exit', 'd'); },
     ls() { POSTS.forEach(p => print(`${p.kind.padEnd(9)} ${p.locked ? hex(p.title.length) : p.id}`)); },
     open(a) { const p = POSTS.find(x => x.id === a[0] || x.title === a[0]); if (!p) return print('no such post. try ls', 'r'); closeTerm(); open(p.id); },
     tracks() { if (!Player.tracks.length) return print('no tracks yet', 'd'); Player.tracks.forEach((t, i) => print(`${i + 1}. ${t.title}${i === Player.index && Player.playing ? '  ← playing' : ''}`)); },
@@ -486,6 +487,8 @@
     next() { if (Player.next()) print('▶ ' + Player.current.title); else print('no tracks yet', 'd'); },
     mute() { print(Player.mute() ? 'muted' : 'unmuted', 'd'); },
     whoami() { print('ytax'); },
+    encrypt() { if (state !== 'in') return print('decrypt the rose first', 'd'); forced = true; if (!idle) sleep(); closeTerm(); },
+    decrypt() { forced = false; wake(); print('decrypted', 'd'); },
     ytax() { closeTerm(); petals.toggle(); },
     sudo() { print('nice try', 'r'); },
     clear() { tout.textContent = ''; },
@@ -528,19 +531,34 @@
 
   /* ---------- hovering a project turns the rose into its object ---------- */
 
-  let previewing = null;
+  let previewing = null, nameTok = 0;
+  function scrambleName(target) {
+    const tok = ++nameTok, from = nameEl.textContent, t0 = performance.now(), D = still ? 0 : 380;
+    const step = () => {
+      if (tok !== nameTok) return;
+      const k = D ? Math.min(1, (performance.now() - t0) / D) : 1;
+      const len = Math.round(from.length + (target.length - from.length) * k), keep = Math.floor(k * target.length);
+      let out = '';
+      for (let i = 0; i < len; i++) out += i < keep ? target[i] : HEX[Math.random() * 16 | 0];
+      nameEl.textContent = k < 1 ? out : target;
+      if (k < 1) requestAnimationFrame(step);
+    };
+    step();
+  }
   function preview(p) {
     if (!p || previewing === p.id || state !== 'in' || view !== 'home' || busy || idle) return;
     previewing = p.id;
     rose.setShape(OBJECTS.get(p.object));
     rose.setRing(p.locked ? 'locked' : p.title);
     rose.pulse();
+    scrambleName(p.locked ? hex(p.title.length) : p.title);
   }
   function unpreview() {
     if (!previewing) return;
     previewing = null;
     rose.setShape(OBJECTS.rose);
     rose.setRing('');
+    scrambleName('ytax');
   }
   panel.addEventListener('pointerover', e => {
     const b = e.target.closest('button[data-id]');
@@ -553,17 +571,19 @@
 
   /* ---------- idle: after a minute everything encrypts itself again ---------- */
 
-  let idle = false, idleK = 0, idleEls = [], idleT = 0, lastInput = performance.now();
+  let idle = false, forced = false, idleK = 0, idleEls = [], idleT = 0, lastInput = performance.now();
   function sleep() {
     idle = true;
     unpreview();
     idleEls = [nameEl, ...tabs.querySelectorAll('button'), ...panel.querySelectorAll('.row span:not([data-scramble]), .about')]
       .map(el => ({ el, orig: el.textContent, th: Array.from(el.textContent, () => Math.random()) }));
     if (view === 'home') { rose.encrypt(); tag.classList.add('hush'); } else obj.encrypt();
+    Player.muffle(true);
   }
   function wake() {
-    if (!idle) return;
+    if (!idle || forced) return;
     idle = false;
+    Player.muffle(false);
     if (view === 'home') { rose.decrypt(); tag.classList.remove('hush'); }
     else if (current && !current.locked) obj.decrypt();
   }
@@ -665,11 +685,25 @@
     const on = () => { tiltOn = true; addEventListener('deviceorientation', onTilt); };
     if (D && typeof D.requestPermission === 'function') D.requestPermission().then(s => { if (s === 'granted') on(); }).catch(() => {});
     else if (D) on();
+    const M = window.DeviceMotionEvent;
+    if (M && typeof M.requestPermission === 'function') M.requestPermission().then(s => { if (s === 'granted') addEventListener('devicemotion', onShake); }).catch(() => {});
+    else if (M) addEventListener('devicemotion', onShake);
+  }
+  // shake: three hard jolts within a second blow the rose apart (or put it back)
+  let shakeN = 0, shakeT = 0, shookAt = 0;
+  function onShake(e) {
+    const a = e.accelerationIncludingGravity || e.acceleration;
+    if (!a) return;
+    const m = Math.hypot(a.x || 0, a.y || 0, a.z || 0), now = performance.now();
+    if (m < 24) return;
+    if (now - shakeT > 900) shakeN = 0;
+    shakeN++; shakeT = now;
+    if (shakeN >= 3 && now - shookAt > 1500) { shookAt = now; shakeN = 0; petals.toggle(); }
   }
 
   let typed = '';
 
-  /* ---------- type "ytax": the rose blows apart and its petals take over the site ---------- */
+  /* ---------- type "ytax": the rose breaks, the petals fall and pile up, tiny roses rain on top ---------- */
 
   const petals = (() => {
     const c = document.createElement('canvas');
@@ -684,12 +718,26 @@
     document.body.append(hintEl);
     hintEl.addEventListener('click', e => { e.stopPropagation(); toggle(); });
 
-    const CH = '@%#*+=:.o', COLS = ['#7c1b35', '#b5284b', '#e3355f', '#ff9db3'];
-    let list = [], mode = 'off', W = 0, H = 0, mx = -1e4, my = -1e4, kicked = false;
-    const size = () => { W = innerWidth; H = innerHeight; c.width = W * dpr(); c.height = H * dpr(); };
+    const CH = '@%#*o', COLS = ['#7c1b35', '#b5284b', '#e3355f', '#ff9db3'], BW = 6;
+    let items = [], ground = new Float32Array(2), mode = 'off', W = 0, H = 0, mx = -1e4, my = -1e4, kicked = false, rainT = 0;
+    const size = () => {
+      W = innerWidth; H = innerHeight;
+      c.width = W * dpr(); c.height = H * dpr();
+      ground = new Float32Array(Math.ceil(W / BW) + 2);
+      items.forEach(p => { p.landed = false; });
+    };
     size();
     addEventListener('resize', size);
     addEventListener('pointermove', e => { mx = e.clientX; my = e.clientY; }, { passive: true });
+
+    const floor = x => H - ground[Math.max(0, Math.min(ground.length - 1, Math.floor(x / BW)))];
+    function land(p) {
+      p.landed = true; p.vx = p.vy = p.vr = 0; p.hy = 0; p.hv = 0;
+      p.rot = p.kind === 'r' ? (Math.random() < 0.5 ? -1.5 : 1.5) + (Math.random() - 0.5) * 0.3 : p.rot * 0.2 + (Math.random() - 0.5) * 0.6;
+      p.y = floor(p.x) - p.s * 0.35;
+      const a = Math.max(0, Math.floor((p.x - p.s / 2) / BW)), b = Math.min(ground.length - 1, Math.floor((p.x + p.s / 2) / BW));
+      for (let i = a; i <= b; i++) ground[i] = Math.min(H * 0.22, ground[i] + p.s * 0.3);
+    }
 
     function explode() {
       if (mode !== 'off' || view !== 'home' || state !== 'in' || busy) return;
@@ -697,21 +745,32 @@
       const pts = screenPts(roseCv, rose);
       if (!pts.length) return;
       const r = roseCv.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height * 0.45;
-      const n = W < 700 ? 120 : 200;
-      list = Array.from({ length: n }, (_, i) => {
+      ground.fill(0);
+      items = Array.from({ length: W < 700 ? 140 : 240 }, (_, i) => {
         const q = pts[(i * 7919) % pts.length], dx = q[0] - cx, dy = q[1] - cy, d = Math.hypot(dx, dy) || 1;
-        const sp = 350 + Math.random() * 650;
+        const sp = 300 + Math.random() * 600;
         return {
-          x: q[0], y: q[1],
-          vx: dx / d * sp + (Math.random() - 0.5) * 120, vy: dy / d * sp - 180 - Math.random() * 200,
-          rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 8,
+          kind: 'p', x: q[0], y: q[1],
+          vx: dx / d * sp + (Math.random() - 0.5) * 120, vy: dy / d * sp - 220 - Math.random() * 220,
+          rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 9,
           ch: CH[Math.random() * CH.length | 0], col: COLS[Math.random() * COLS.length | 0],
-          s: 9 + Math.random() * 9, ph: Math.random() * 6.28, tx: 0, ty: 0, a: 1
+          s: 9 + Math.random() * 9, ph: Math.random() * 6.28, a: 1, landed: false, hy: 0, hv: 0, tx: 0, ty: 0
         };
       });
       roseCv.style.opacity = '0';
-      mode = 'free';
-      setTimeout(() => { if (mode === 'free') hintEl.hidden = false; }, 900);
+      mode = 'free'; rainT = -1.2;
+      setTimeout(() => { if (mode === 'free') hintEl.hidden = false; }, 1200);
+    }
+
+    function rain() {
+      items.push({
+        kind: 'r', x: Math.random() * W, y: -26, vx: (Math.random() - 0.5) * 20, vy: 80 + Math.random() * 60,
+        rot: (Math.random() - 0.5) * 0.4, vr: (Math.random() - 0.5) * 0.8, s: 11 + Math.random() * 4,
+        ph: Math.random() * 6.28, a: 1, landed: false, hy: 0, hv: 0, tx: 0, ty: 0
+      });
+      let roses = 0;
+      for (const p of items) if (p.kind === 'r') roses++;
+      if (roses > 220) { const i = items.findIndex(p => p.kind === 'r' && p.landed); if (i >= 0) items.splice(i, 1); }
     }
 
     function restore() {
@@ -719,10 +778,10 @@
       hintEl.hidden = true;
       if (view === 'home') {
         const pts = screenPts(roseCv, rose);
-        list.forEach((p, i) => { const q = pts.length ? pts[(i * 7919) % pts.length] : [W / 2, H / 2]; p.tx = q[0]; p.ty = q[1]; });
+        items.forEach((p, i) => { const q = pts.length ? pts[(i * 7919) % pts.length] : [W / 2, H / 2]; p.tx = q[0]; p.ty = q[1]; p.landed = false; p.hy = 0; });
         mode = 'back';
-        setTimeout(() => { roseCv.style.opacity = ''; rose.pulse(); }, 650);
-        setTimeout(() => { mode = 'fade'; }, 950);
+        setTimeout(() => { roseCv.style.opacity = ''; rose.pulse(); }, 750);
+        setTimeout(() => { mode = 'fade'; }, 1050);
       } else {
         roseCv.style.opacity = '';
         mode = 'fade';
@@ -731,42 +790,95 @@
 
     function toggle() { mode === 'free' ? restore() : explode(); }
 
+    function drawItem(p) {
+      g.save();
+      g.translate(p.x, p.y + p.hy);
+      g.rotate(p.rot);
+      g.globalAlpha = p.a * (view === 'post' ? 0.45 : 0.92);
+      g.font = p.s + 'px Consolas, "IBM Plex Mono", monospace';
+      if (p.kind === 'r') {
+        g.fillStyle = '#ff9db3'; g.fillText('@', 0, 0);
+        g.fillStyle = '#5e6b62'; g.fillText(',', 0, p.s * 0.75); g.fillText('|', 0, p.s * 1.3);
+      } else {
+        g.fillStyle = p.col; g.fillText(p.ch, 0, 0);
+      }
+      g.restore();
+    }
+
     function step(dt, t) {
       if (mode === 'off') return;
       g.setTransform(dpr(), 0, 0, dpr(), 0, 0);
       g.clearRect(0, 0, W, H);
       g.textAlign = 'center'; g.textBaseline = 'middle';
       const kick = kicked; kicked = false;
-      for (const p of list) {
+      if (mode === 'free') { rainT += dt; while (rainT > 0.16) { rainT -= 0.16; rain(); } }
+      for (const p of items) {
         if (mode === 'back') {
           p.vx += (p.tx - p.x) * 18 * dt; p.vy += (p.ty - p.y) * 18 * dt;
           p.vx *= Math.exp(-dt * 7); p.vy *= Math.exp(-dt * 7); p.vr *= Math.exp(-dt * 4);
+          p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+        } else if (p.landed) {
+          if (kick) p.hv = -(60 + Math.random() * 90);
+          if (p.hv || p.hy) { p.hv += 900 * dt; p.hy += p.hv * dt; if (p.hy >= 0) { p.hy = 0; p.hv = 0; } }
         } else {
-          p.vx *= Math.exp(-dt * 1.4); p.vy *= Math.exp(-dt * 1.4);
-          p.vy += 38 * dt;
-          p.vx += Math.sin(t * 1.3 + p.ph) * 26 * dt;
-          if (kick) { p.vy -= 90 + Math.random() * 120; p.vr += (Math.random() - 0.5) * 6; }
+          const grav = p.kind === 'r' ? 120 : 520;
+          p.vx *= Math.exp(-dt * 1.2); p.vy *= Math.exp(-dt * (p.kind === 'r' ? 0.4 : 1.2));
+          p.vy += grav * dt;
+          p.vx += Math.sin(t * 1.4 + p.ph) * (p.kind === 'r' ? 30 : 18) * dt;
           const dx = p.x - mx, dy = p.y - my, d2 = dx * dx + dy * dy;
-          if (d2 < 8100) { const d = Math.sqrt(d2) || 1; p.vx += dx / d * 900 * dt; p.vy += dy / d * 900 * dt; }
-          if (p.y > H + 20) { p.y = -20; p.x = Math.random() * W; p.vy = 20; }
-          if (p.x < -20) p.x = W + 20; else if (p.x > W + 20) p.x = -20;
+          if (d2 < 8100) { const d = Math.sqrt(d2) || 1; p.vx += dx / d * 900 * dt; p.vy += dy / d * 600 * dt; }
+          p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+          if (p.x < 4) { p.x = 4; p.vx = Math.abs(p.vx) * 0.4; } else if (p.x > W - 4) { p.x = W - 4; p.vx = -Math.abs(p.vx) * 0.4; }
+          if (p.vy > 0 && p.y >= floor(p.x) - p.s * 0.35) land(p);
         }
         if (mode === 'fade') p.a -= dt * 2.5;
-        p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
-        if (p.a <= 0) continue;
-        g.save();
-        g.translate(p.x, p.y);
-        g.rotate(p.rot);
-        g.globalAlpha = p.a * (view === 'post' ? 0.45 : 0.9);
-        g.fillStyle = p.col;
-        g.font = p.s + 'px Consolas, "IBM Plex Mono", monospace';
-        g.fillText(p.ch, 0, 0);
-        g.restore();
+        if (p.a > 0) drawItem(p);
       }
-      if (mode === 'fade' && list.every(p => p.a <= 0)) { mode = 'off'; list = []; g.clearRect(0, 0, W, H); }
+      if (mode === 'fade' && items.every(p => p.a <= 0)) { mode = 'off'; items = []; ground.fill(0); g.clearRect(0, 0, W, H); }
     }
 
     return { toggle, step, kick() { if (mode === 'free') kicked = true; } };
+  })();
+
+  /* ---------- optional background: the page's own code scrolling by as a hex dump. preview with ?bg=hex ---------- */
+
+  const hexbg = (() => {
+    if (!/[?&]bg=hex\b/.test(location.search)) return { step() {} };
+    document.documentElement.classList.add('bg-hex');
+    const c = document.createElement('canvas');
+    c.className = 'bghex';
+    document.body.prepend(c);
+    const g = c.getContext('2d');
+    let bytes = new TextEncoder().encode(document.documentElement.outerHTML);
+    fetch('js/app.js').then(r => r.text()).then(t => { bytes = new TextEncoder().encode(t); }).catch(() => {});
+    let W = 0, H = 0, off = 0, glow = 0;
+    const size = () => { W = innerWidth; H = innerHeight; c.width = W * dpr(); c.height = H * dpr(); };
+    size();
+    addEventListener('resize', size);
+    const LH = 17, COLW = 610;
+    return {
+      step(dt, beat) {
+        glow = Math.max(beat, glow - dt * 3);
+        off += dt * 7;
+        g.setTransform(dpr(), 0, 0, dpr(), 0, 0);
+        g.clearRect(0, 0, W, H);
+        g.font = '12px Consolas, "IBM Plex Mono", monospace';
+        g.textBaseline = 'top';
+        g.fillStyle = `rgba(228, 227, 227, ${0.045 + glow * 0.05})`;
+        const cols = Math.max(1, Math.floor(W / COLW)), x0 = (W - cols * COLW) / 2 + 10;
+        const first = Math.floor(off / LH), y0 = -(off % LH), rows = Math.ceil(H / LH) + 1;
+        for (let k = 0; k < cols; k++) for (let r = 0; r < rows; r++) {
+          const base = ((first + r) * 16 + k * 4096) % bytes.length;
+          let h = '', a = '';
+          for (let j = 0; j < 16; j++) {
+            const v = bytes[(base + j) % bytes.length];
+            h += v.toString(16).padStart(2, '0') + (j === 7 ? '  ' : ' ');
+            a += v >= 32 && v < 127 ? String.fromCharCode(v) : '.';
+          }
+          g.fillText(base.toString(16).padStart(8, '0') + '  ' + h + ' ' + a, x0 + k * COLW, y0 + r * LH);
+        }
+      }
+    };
   })();
 
   /* ---------- routing ---------- */
@@ -795,6 +907,7 @@
       fx.step(dt);
       bars();
       beatTick(now, dt);
+      hexbg.step(dt, beatEnv);
       petals.step(dt, t);
       idleTick(now, dt);
       const c = md.querySelector('[data-cipher]');

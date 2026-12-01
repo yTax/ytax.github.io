@@ -3,13 +3,17 @@
 (function () {
   'use strict';
 
-  function Cloud() { this.p = []; this.n = []; this.k = []; }
+  // every point belongs to a part. posts pull the parts away from each other, one chapter at a time.
+  // a part is { v: [x, y, z] offset, r: push along the surface normal, st: the chapter it leaves on }
+  function Cloud() { this.p = []; this.n = []; this.k = []; this.pt = []; this.cur = 0; this.parts = [{ v: [0, 0, 0], r: 0, st: 99 }]; }
+  Cloud.prototype.part = function (v, st, r) { this.parts.push({ v: v || [0, 0, 0], r: r || 0, st }); this.cur = this.parts.length - 1; return this; };
+  Cloud.prototype.base = function () { this.cur = 0; return this; };
   Cloud.prototype.add = function (x, y, z, nx, ny, nz, k) {
     const l = Math.hypot(nx, ny, nz) || 1;
-    this.p.push(x, y, z); this.n.push(nx / l, ny / l, nz / l); this.k.push(k || 1);
+    this.p.push(x, y, z); this.n.push(nx / l, ny / l, nz / l); this.k.push(k || 1); this.pt.push(this.cur);
   };
   Cloud.prototype.done = function () {
-    return { p: Float32Array.from(this.p), n: Float32Array.from(this.n), k: Uint8Array.from(this.k) };
+    return { p: Float32Array.from(this.p), n: Float32Array.from(this.n), k: Uint8Array.from(this.k), part: Uint8Array.from(this.pt), parts: this.parts };
   };
 
   function sphere(c, cx, cy, cz, r, count, k, keep) {
@@ -104,7 +108,9 @@
     lens() {
       const c = new Cloud();
       hoop(c, 0, 0.2, 0.55, 0.085, 170, 18, 1);
+      c.part([0.32, 0, -0.42], 1);
       tube(c, [[0.39, 0, -0.19], [0.86, 0, -0.76]], 0.075, 14, 1);
+      c.part([0, -0.75, 0.05], 2);
       disk(c, 0, 0, 0.2, 0.05, 0.47, 6, 70, 2);
       return c.done();
     },
@@ -114,53 +120,80 @@
         const r = Math.hypot(x, y), a = Math.atan2(y, x);
         return 1.15 * Math.pow(Math.max(0, 1 - r), 1.25) * (1 + 0.18 * Math.sin(a * 5) * r) + 0.05 * Math.sin(x * 9) * Math.cos(y * 7) * (1 - r) - 0.45;
       };
+      const pts = [];
       for (let i = 0; i < 160; i++) for (let j = 0; j < 160; j++) {
         const x = i / 159 * 2 - 1, y = j / 159 * 2 - 1;
         if (Math.hypot(x, y) > 1) continue;
         const z = h(x, y), e = 0.01;
-        const nx = -(h(x + e, y) - h(x - e, y)) / (2 * e), ny = -(h(x, y + e) - h(x, y - e)) / (2 * e);
-        c.add(x, y, z, nx, ny, 1, z > 0.38 ? 2 : 1);
+        pts.push([x, y, z, -(h(x + e, y) - h(x - e, y)) / (2 * e), -(h(x, y + e) - h(x, y - e)) / (2 * e)]);
       }
+      pts.filter(q => q[2] <= -0.12).forEach(q => c.add(q[0], q[1], q[2], q[3], q[4], 1, 1));
+      c.part([0, 0, 0.28], 2);
+      pts.filter(q => q[2] > -0.12 && q[2] <= 0.3).forEach(q => c.add(q[0], q[1], q[2], q[3], q[4], 1, 1));
+      c.part([0, 0, 0.6], 1);
+      pts.filter(q => q[2] > 0.3).forEach(q => c.add(q[0], q[1], q[2], q[3], q[4], 1, 2));
       return c.done();
     },
     planet() {
       const c = new Cloud();
       sphere(c, 0, 0, 0, 0.58, 9000, 1);
       const tl = 0.45, ct = Math.cos(tl), st = Math.sin(tl);
-      for (let i = 0; i < 26; i++) {
-        if (i % 7 === 3) continue;
-        const r = 0.78 + i / 25 * 0.42;
-        for (let j = 0; j < 280; j++) { const a = j / 280 * 2 * Math.PI, x = r * Math.cos(a), y = r * Math.sin(a); c.add(x, y * ct, y * st, 0, -st, ct, 2); }
-      }
+      const band = (from, to) => {
+        for (let i = from; i < to; i++) {
+          if (i % 7 === 3) continue;
+          const r = 0.78 + i / 25 * 0.42;
+          for (let j = 0; j < 280; j++) {
+            const a = j / 280 * 2 * Math.PI, x = r * Math.cos(a), y = r * Math.sin(a);
+            c.add(x, y * ct, y * st, 0, -st, ct, 2);
+          }
+        }
+      };
+      c.part([0, 0, 0.3], 1); band(0, 9);
+      c.part([0, 0, -0.3], 2); band(9, 18);
+      c.part([0, 0, 0.62], 3); band(18, 26);
       return c.done();
     },
     chip() {
       const c = new Cloud();
       box(c, 0, 0, 0, 1.3, 1.3, 0.18, 0.022, 1);
-      for (let s = 0; s < 4; s++) for (let i = 0; i < 7; i++) {
-        const o = -0.54 + i * 0.18;
-        const xy = [[o, -0.75], [o, 0.75], [-0.75, o], [0.75, o]][s];
-        box(c, xy[0], xy[1], -0.02, s < 2 ? 0.07 : 0.22, s < 2 ? 0.22 : 0.07, 0.05, 0.02, 2);
+      const out = [[0, -0.32, 0], [0, 0.32, 0], [-0.32, 0, 0], [0.32, 0, 0]];
+      for (let s = 0; s < 4; s++) {
+        c.part(out[s], 2);
+        for (let i = 0; i < 7; i++) {
+          const o = -0.54 + i * 0.18;
+          const xy = [[o, -0.75], [o, 0.75], [-0.75, o], [0.75, o]][s];
+          box(c, xy[0], xy[1], -0.02, s < 2 ? 0.07 : 0.22, s < 2 ? 0.22 : 0.07, 0.05, 0.02, 2);
+        }
       }
+      c.part([0, 0, 0.5], 1);
       box(c, 0, 0, 0.1, 0.5, 0.5, 0.02, 0.02, 2);
       return c.done();
     },
     stack() {
       const c = new Cloud();
-      [-0.42, 0, 0.42].forEach((z, i) => box(c, 0, 0, z, 1.1 - i * 0.12, 1.1 - i * 0.12, 0.14, 0.025, 1));
+      c.part([0, 0, -0.32], 2); box(c, 0, 0, -0.42, 1.1, 1.1, 0.14, 0.025, 1);
+      c.base(); box(c, 0, 0, 0, 0.98, 0.98, 0.14, 0.025, 1);
+      c.part([0, 0, 0.32], 1); box(c, 0, 0, 0.42, 0.86, 0.86, 0.14, 0.025, 1);
+      c.part([0, 0, 0], 3, 0.25);
       for (const sx of [-1, 1]) for (const sy of [-1, 1]) tube(c, [[sx * 0.4, sy * 0.4, -0.42], [sx * 0.4, sy * 0.4, 0.42]], 0.025, 8, 2);
       return c.done();
     },
     key() {
       const c = new Cloud();
-      hoop(c, -0.55, 0, 0.3, 0.07, 130, 14, 1);
-      tube(c, [[-0.25, 0, 0], [0.88, 0, 0]], 0.065, 14, 1);
+      c.part([-0.32, 0, 0.05], 1); hoop(c, -0.55, 0, 0.3, 0.07, 130, 14, 1);
+      c.base(); tube(c, [[-0.25, 0, 0], [0.88, 0, 0]], 0.065, 14, 1);
+      c.part([0, 0, -0.32], 2);
       [[0.56, 0.18], [0.72, 0.12], [0.86, 0.24]].forEach(([x, h]) => box(c, x, 0, -h / 2 - 0.04, 0.07, 0.08, h, 0.02, 2));
       return c.done();
     },
     onion() {
       const c = new Cloud();
-      [0.32, 0.58, 0.85].forEach((r, i) => sphere(c, 0, 0, 0, r, Math.round(9000 * r * r) + 800, i === 1 ? 2 : 1, (x, y) => !(x > 0 && y < 0)));
+      [0.32, 0.58, 0.85].forEach((r, i) => {
+        if (i === 2) c.part([0, 0, 0], 1, 0.42);
+        else if (i === 1) c.part([0, 0, 0], 2, 0.26);
+        else c.base();
+        sphere(c, 0, 0, 0, r, Math.round(9000 * r * r) + 800, i === 1 ? 2 : 1, (x, y) => !(x > 0 && y < 0));
+      });
       return c.done();
     },
     knot() {
@@ -169,12 +202,19 @@
         const t = i / 420 * 2 * Math.PI, r = 0.55 + 0.25 * Math.cos(3 * t);
         pts.push([r * Math.cos(2 * t), r * Math.sin(2 * t), 0.3 * Math.sin(3 * t)]);
       }
-      tube(c, pts, 0.1, 18, 1);
+      const n = 6, per = Math.ceil(pts.length / n);
+      for (let k = 0; k < n; k++) {
+        const seg = pts.slice(k * per, Math.min(pts.length, (k + 1) * per + 1));
+        const m = seg[seg.length >> 1], l = Math.hypot(m[0], m[1], m[2]) || 1;
+        c.part([m[0] / l * 0.32, m[1] / l * 0.32, m[2] / l * 0.32], 1 + (k % 3));
+        tube(c, seg, 0.1, 18, 1);
+      }
       return c.done();
     },
     virus() {
       const c = new Cloud();
       sphere(c, 0, 0, 0, 0.5, 7000, 1);
+      c.part([0, 0, 0], 1, 0.3);
       const n = 26;
       for (let i = 0; i < n; i++) {
         const y = 1 - 2 * (i + 0.5) / n, s = Math.sqrt(1 - y * y), a = i * 2.39996, d = [Math.cos(a) * s, y, Math.sin(a) * s];
@@ -186,19 +226,23 @@
     phone() {
       const c = new Cloud();
       box(c, 0, 0, 0, 0.62, 0.09, 1.25, 0.02, 1);
-      box(c, 0, -0.047, 0.02, 0.52, 0.004, 1.02, 0.02, 2);
-      sphere(c, 0, -0.05, 0.56, 0.03, 60, 1);
+      c.part([0, -0.38, 0], 1); box(c, 0, -0.047, 0.02, 0.52, 0.004, 1.02, 0.02, 2);
+      c.part([0, -0.62, 0.12], 2); sphere(c, 0, -0.05, 0.56, 0.03, 60, 1);
       return c.done();
     },
     shield() {
       const c = new Cloud();
       const hw = z => z > 0.25 ? 0.6 : 0.6 * Math.sqrt(Math.max(0, (z + 0.85) / 1.1));
+      const face = [];
       for (let zi = 0; zi <= 90; zi++) {
         const z = -0.85 + zi / 90 * 1.55, w = hw(z);
-        for (let xi = -45; xi <= 45; xi++) { const x = xi / 45 * w; c.add(x, -0.08, z, 0, -1, 0, 1); c.add(x, 0.08, z, 0, 1, 0, 1); }
+        for (let xi = -45; xi <= 45; xi++) face.push([xi / 45 * w, z]);
         for (const s of [-1, 1]) for (let yi = 0; yi <= 6; yi++) c.add(s * w, -0.08 + yi / 6 * 0.16, z, s, 0, 0.2, 1);
       }
       for (let xi = -45; xi <= 45; xi++) for (let yi = 0; yi <= 6; yi++) c.add(xi / 45 * 0.6, -0.08 + yi / 6 * 0.16, 0.7, 0, 0, 1, 1);
+      c.part([0, -0.3, 0], 1); face.forEach(([x, z]) => c.add(x, -0.08, z, 0, -1, 0, 1));
+      c.part([0, 0.3, 0], 2); face.forEach(([x, z]) => c.add(x, 0.08, z, 0, 1, 0, 1));
+      c.part([0, -0.62, 0], 1);
       box(c, 0, -0.09, 0, 0.06, 0.01, 0.7, 0.015, 2);
       box(c, 0, -0.09, 0.12, 0.5, 0.01, 0.06, 0.015, 2);
       return c.done();

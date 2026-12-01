@@ -18,6 +18,7 @@
     let enc = 1, encT = 1, dec = false, locked = false;
     let rot = 0.6, tilt = opt.tilt, tiltT = opt.tilt, spin = opt.spin, burst = 0, ring = opt.ring;
     let beat = 0, extRot = 0, extTilt = 0, extRotS = 0, extTiltS = 0;
+    let stage = 0, stageT = 0, pox = new Float32Array(1), poy = pox, poz = pox, por = pox;
     const ptr = { x: 0, y: 0, in: false, down: false, lastX: 0, moved: 0, sx: 0, sy: 0 };
     let lit = [];
 
@@ -64,6 +65,7 @@
     function setShape(c) {
       if (typeof c === 'function') { dyn = c; open = 0.4; openT = dec ? 1 : 0.4; lastOpen = -1; cloud = null; }
       else { dyn = null; cloud = c; }
+      stage = stageT = 0;
     }
 
     function frame(t, dt) {
@@ -90,10 +92,21 @@
       let lx = -0.45 + (ptr.in ? (ptr.x / W - 0.5) * 0.9 : 0), ly = -0.55, lz = 0.7;
       const ll = Math.hypot(lx, ly, lz); lx /= ll; ly /= ll; lz /= ll;
       const pin = ptr.in, mx = ptr.x, my = ptr.y, zo = opt.zoff;
-      const P = cloud.p, N = cloud.n, K = cloud.k;
+      const P = cloud.p, N = cloud.n, K = cloud.k, PT = cloud.part, parts = cloud.parts;
+      // pull parts apart: each one eases out once the stage passes the chapter it leaves on
+      stage += (stageT - stage) * Math.min(1, dt * 2.6);
+      if (parts) {
+        if (pox.length < parts.length) { pox = new Float32Array(parts.length); poy = new Float32Array(parts.length); poz = new Float32Array(parts.length); por = new Float32Array(parts.length); }
+        for (let q = 0; q < parts.length; q++) {
+          let a = Math.max(0, Math.min(1, stage - parts[q].st + 1));
+          a = a * a * (3 - 2 * a);
+          pox[q] = parts[q].v[0] * a; poy[q] = parts[q].v[1] * a; poz[q] = parts[q].v[2] * a; por[q] = parts[q].r * a;
+        }
+      }
 
       for (let i = 0, j = 0; i < P.length; i += 3, j++) {
-        const x = P[i], y = P[i + 1], z = P[i + 2] - zo;
+        let x = P[i], y = P[i + 1], z = P[i + 2] - zo;
+        if (PT) { const q = PT[j]; x += pox[q] + N[i] * por[q]; y += poy[q] + N[i + 1] * por[q]; z += poz[q] + N[i + 2] * por[q]; }
         const x1 = x * ca - y * sa, y1 = x * sa + y * ca;
         const y2 = y1 * ct - z * st, z2 = y1 * st + z * ct;
         let sx = cx + x1 * S, sy = cy - z2 * S;
@@ -183,6 +196,7 @@
       setSpin(v) { spin = v; },
       setRing(s) { ring = s; },
       setBeat(v) { beat = v; },
+      setStage(v) { stageT = v; },
       kick(v) { burst = Math.max(burst, v * 0.4); },
       setExt(r, t) { extRot = r; extTilt = t; },
       targets() { return lit; },

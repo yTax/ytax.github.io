@@ -3,7 +3,7 @@
   'use strict';
 
   let tracks = [], cur = 0, el = null, actx = null, an = null, buf = null, muted = false, playing = false;
-  let low = null, lowBuf = null;
+  let low = null, lowBuf = null, lp = null;
   const listeners = [];
   const emit = () => listeners.forEach(f => f());
 
@@ -14,7 +14,9 @@
       const src = actx.createMediaElementSource(el);
       an = actx.createAnalyser(); an.fftSize = 64; an.smoothingTimeConstant = 0.78;
       buf = new Uint8Array(an.frequencyBinCount);
-      src.connect(an); an.connect(actx.destination);
+      // a low-pass in front of everything, wide open unless the site is encrypted
+      lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 20000; lp.Q.value = 0.7;
+      src.connect(lp); lp.connect(an); an.connect(actx.destination);
       // a second, barely smoothed analyser just for the low end, so kicks show up as kicks
       low = actx.createAnalyser(); low.fftSize = 1024; low.smoothingTimeConstant = 0.1;
       lowBuf = new Uint8Array(low.frequencyBinCount);
@@ -67,6 +69,10 @@
       an.getByteFrequencyData(buf);
       for (let i = 0; i < n; i++) out[i] = buf[Math.min(buf.length - 1, 1 + Math.floor(i * (buf.length - 2) / n))] / 255;
       return out;
+    },
+    muffle(on) {
+      if (!lp) return;
+      lp.frequency.setTargetAtTime(on ? 480 : 20000, actx.currentTime, on ? 0.7 : 0.25);
     },
     bass() {
       if (!low || !playing || muted) return 0;
