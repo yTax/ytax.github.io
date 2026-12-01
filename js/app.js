@@ -549,8 +549,12 @@
     if (v > 0.45) petals.kick();
   }
   function beatTick(now, dt) {
-    const g = Player.beat();
-    if (g) {
+    // muted or stopped: nothing moves to the music
+    const live = Player.playing && !Player.muted;
+    rose.setSway(live);
+    const g = live ? Player.beat() : null;
+    if (!live) lastBeat = -1;
+    else if (g) {
       if (g.k !== lastBeat) {
         lastBeat = g.k;
         if (g.kick > 0.4) hit(0.3 + 0.7 * g.kick);

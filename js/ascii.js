@@ -46,9 +46,9 @@
     let cloud = null, dyn = null, open = 1, openT = 1, lastOpen = -1;
     let enc = 1, encT = 1, dec = false, locked = false;
     let rot = 0.6, tilt = opt.tilt, tiltT = opt.tilt, spin = opt.spin, burst = 0, ring = opt.ring;
-    let beat = 0, extRot = 0, extTilt = 0, extRotS = 0, extTiltS = 0;
+    let beat = 0, swayT = opt.sway, swayC = opt.sway, extRot = 0, extTilt = 0, extRotS = 0, extTiltS = 0;
     let stage = 0, stageT = 0, pox = new Float32Array(1), poy = pox, poz = pox, por = pox;
-    const ptr = { x: 0, y: 0, in: false, down: false, lastX: 0, lastY: 0, moved: 0, sx: 0, sy: 0 };
+    const ptr = { x: 0, y: 0, in: false, down: false, lastX: 0, moved: 0, sx: 0, sy: 0 };
     let lit = [];
 
     // dust: radius, angle, height, speed, phase
@@ -110,7 +110,7 @@
     const local = e => { const r = canvas.getBoundingClientRect(); ptr.x = (e.clientX - r.left) / r.width * W; ptr.y = (e.clientY - r.top) / r.height * H; };
     canvas.addEventListener('pointermove', e => { local(e); ptr.in = true; if (ptr.down) ptr.moved = Math.max(ptr.moved, Math.hypot(ptr.x - ptr.sx, ptr.y - ptr.sy)); });
     canvas.addEventListener('pointerleave', () => { ptr.in = false; ptr.down = false; });
-    canvas.addEventListener('pointerdown', e => { local(e); ptr.in = true; ptr.down = true; ptr.moved = 0; ptr.sx = ptr.x; ptr.sy = ptr.y; ptr.lastX = ptr.x; ptr.lastY = ptr.y; });
+    canvas.addEventListener('pointerdown', e => { local(e); ptr.in = true; ptr.down = true; ptr.moved = 0; ptr.sx = ptr.x; ptr.sy = ptr.y; ptr.lastX = ptr.x; });
     canvas.addEventListener('pointerup', e => {
       ptr.down = false;
       if (ptr.moved < 6) (opt.click || toggle)();
@@ -140,10 +140,10 @@
       if (!cloud) return;
       enc += (encT - enc) * Math.min(1, dt * (dec ? 0.9 : 2.4));
       burst = Math.max(0, burst - dt * 1.4);
-      // drag sideways to spin it, up and down to look at it from the side or from above
-      if (ptr.down) { rot += (ptr.x - ptr.lastX) * 0.012; tiltT = Math.max(0.1, Math.min(1.45, tiltT + (ptr.y - ptr.lastY) * 0.008)); }
+      // drag sideways to spin it
+      if (ptr.down) rot += (ptr.x - ptr.lastX) * 0.012;
       else if (!still) rot += dt * spin * (1 + burst * 6);
-      ptr.lastX = ptr.x; ptr.lastY = ptr.y;
+      ptr.lastX = ptr.x;
       extRotS += (extRot - extRotS) * Math.min(1, dt * 4);
       extTiltS += (extTilt - extTiltS) * Math.min(1, dt * 4);
       const tt = tiltT + extTiltS;
@@ -160,7 +160,8 @@
       ll = Math.hypot(hx, hy, hz); hx /= ll; hy /= ll; hz /= ll;
       const pin = ptr.in, mx = ptr.x, my = ptr.y, zo = opt.zoff;
       const P = cloud.p, N = cloud.n, K = cloud.k, A = cloud.a, PT = cloud.part, parts = cloud.parts;
-      const sway = still ? 0 : opt.sway, puff = beat * opt.puff, boost = 1 + beat * 0.22;
+      swayC += (swayT - swayC) * Math.min(1, dt * 1.5);
+      const sway = still || swayC < 1e-4 ? 0 : swayC, puff = beat * opt.puff, boost = 1 + beat * 0.22;
       // pull parts apart: each one eases out once the stage passes the chapter it leaves on
       stage += (stageT - stage) * Math.min(1, dt * 2.6);
       if (parts) {
@@ -312,6 +313,7 @@
       setSpin(v) { spin = v; },
       setRing(s) { ring = s; },
       setBeat(v) { beat = v; },
+      setSway(on) { swayT = on ? opt.sway : 0; },
       setPalette: paint,
       setStage(v) { stageT = v; },
       kick(v) { burst = Math.max(burst, v * 0.4); },
