@@ -135,7 +135,7 @@
 
   const fx = (() => {
     const c = $('fx'), ctx = c.getContext('2d'), cap = $('fxcap');
-    const COLS = ['#5a1424', '#a2213f', '#e3355f', '#ff9db3', '#ffe3ea'];
+    let COLS = ['#5a1424', '#a2213f', '#e3355f', '#ff9db3', '#ffe3ea'];
     let W = 0, H = 0, N = 0, px, py, vx, vy, tx, ty, tone, on = false, alpha = 0, alphaT = 0, fadeRate = 5;
     let mx = -1e4, my = -1e4;
     addEventListener('pointermove', e => { mx = e.clientX; my = e.clientY; }, { passive: true });
@@ -203,7 +203,7 @@
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       if (alphaT === 0 && alpha < 0.02) { on = false; ctx.clearRect(0, 0, W, H); c.classList.remove('on'); }
     }
-    return { start, to, text, caption, fade, step };
+    return { start, to, text, caption, fade, step, setColors(c) { COLS = c; } };
   })();
 
   const screenPts = (canvas, v) => {
@@ -487,7 +487,7 @@
   const term = $('term'), tout = $('termout'), tin = $('termin');
   const print = (s, cls) => { tout.insertAdjacentHTML('beforeend', (cls ? `<span class="${cls}">${esc(s)}</span>` : esc(s)) + '\n'); tout.scrollTop = tout.scrollHeight; };
   const CMDS = {
-    help() { print('ls · open <post> · encrypt · decrypt · tracks · play [n] · next · mute · ytax · whoami · clear · exit', 'd'); },
+    help() { print('ls · open <post> · cat <post> · grep <word> · visualize · encrypt · decrypt · tracks · play [n] · next · mute · ytax · whoami · clear · exit', 'd'); },
     ls() { POSTS.forEach(p => print(`${p.kind.padEnd(9)} ${p.locked ? hex(p.title.length) : p.id}`)); },
     open(a) { const p = POSTS.find(x => x.id === a[0] || x.title === a[0]); if (!p) return print('no such post. try ls', 'r'); closeTerm(); open(p.id); },
     tracks() { if (!Player.tracks.length) return print('no tracks yet', 'd'); Player.tracks.forEach((t, i) => print(`${i + 1}. ${t.title}${i === Player.index && Player.playing ? '  ← playing' : ''}`)); },
@@ -495,6 +495,23 @@
     next() { if (Player.next()) print('▶ ' + Player.current.title); else print('no tracks yet', 'd'); },
     mute() { print(Player.mute() ? 'muted' : 'unmuted', 'd'); },
     whoami() { print('ytax'); },
+    async cat(a) {
+      const p = POSTS.find(x => x.id === a[0]);
+      if (!p) return print('cat: ' + (a[0] || '') + ': no such post. try ls', 'r');
+      if (p.locked) return print(hex(64) + '\n' + p.locked, 'd');
+      (await postText(p)).split('\n').forEach(l => print(l));
+    },
+    async grep(a) {
+      const q = a.join(' ').toLowerCase();
+      if (!q) return print('usage: grep <word>', 'd');
+      let n = 0;
+      for (const p of POSTS) {
+        if (p.locked) continue;
+        for (const l of (await postText(p)).split('\n')) if (l.toLowerCase().includes(q)) { print(p.id + ': ' + l.trim().slice(0, 160)); n++; }
+      }
+      print(n ? n + (n > 1 ? ' matches' : ' match') + ' · open <post> to read it' : 'no matches', 'd');
+    },
+    visualize() { if (visualize(true)) closeTerm(); else print('go back home and decrypt the rose first', 'd'); },
     encrypt() { if (state !== 'in') return print('decrypt the rose first', 'd'); forced = true; if (!idle) sleep(); closeTerm(); },
     decrypt() { forced = false; wake(); print('decrypted', 'd'); },
     ytax() { closeTerm(); petals.toggle(); },
@@ -516,8 +533,9 @@
   addEventListener('keydown', e => {
     if (e.target === tin) { if (e.key === 'Escape' || e.key === '`') { e.preventDefault(); closeTerm(); } return; }
     if (e.key.length === 1) { typed = (typed + e.key.toLowerCase()).slice(-4); if (typed === 'ytax') petals.toggle(); }
+    if ((e.key === 'v' || e.key === 'V') && !e.ctrlKey && !e.metaKey && !e.altKey && view === 'home') visualize();
     if (e.key === '`' || e.key === '~') { e.preventDefault(); term.hidden ? openTerm() : closeTerm(); }
-    else if (e.key === 'Escape') { if (!$('lightbox').hidden) $('lightbox').hidden = true; else if (view === 'post') goHome(); }
+    else if (e.key === 'Escape') { if (viz) visualize(false); else if (!$('lightbox').hidden) $('lightbox').hidden = true; else if (view === 'post') goHome(); }
   });
 
   /* ---------- the rose listens to the music ---------- */
@@ -544,7 +562,7 @@
       bassAvg += (b - bassAvg) * Math.min(1, dt * 3);
     }
     beatEnv = Math.max(0, beatEnv - dt * 4.5);
-    rose.setBeat(beatEnv);
+    rose.setBeat(viz ? Math.min(1.8, beatEnv * 1.8) : beatEnv);
     obj.setBeat(beatEnv * 0.6);
   }
 
@@ -609,7 +627,7 @@
   ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(t =>
     addEventListener(t, () => { lastInput = performance.now(); wake(); }, { passive: true, capture: true }));
   function idleTick(now, dt) {
-    if (!idle && state === 'in' && !busy && term.hidden && now - lastInput > 60000) sleep();
+    if (!idle && !viz && state === 'in' && !busy && term.hidden && now - lastInput > 60000) sleep();
     if (!idle && idleK === 0) return;
     idleK = Math.max(0, Math.min(1, idleK + (idle ? dt / 1.8 : -dt / 0.7)));
     if (view !== 'home' || (idleK > 0 && now - idleT < 70)) return;
@@ -676,17 +694,115 @@
     tracklist.innerHTML = Player.tracks.map((t, i) =>
       `<button type="button" data-i="${i}" class="${i === Player.index && Player.playing ? 'on' : ''}">` +
       `${t.cover ? `<img src="${t.cover}" alt="">` : '<i></i>'}<span>${esc(t.title)}${t.artist ? ` <em>· ${esc(t.artist)}</em>` : ''}</span></button>`
-    ).join('') + `<button type="button" data-mute>${Player.muted ? 'unmute' : 'mute'}</button>`;
+    ).join('') + `<button type="button" data-tint>rose colours: <b>${tint ? 'from the cover' : 'rose'}</b></button>` +
+      `<button type="button" data-mute>${Player.muted ? 'unmute' : 'mute'}</button>`;
   }
   tracklist.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     e.stopPropagation();
     if (b.hasAttribute('data-mute')) { Player.mute(); renderList(); return; }
+    if (b.hasAttribute('data-tint')) {
+      tint = !tint;
+      try { localStorage.setItem('tint', tint ? 'cover' : 'rose'); } catch (err) {}
+      retint(); renderList(); return;
+    }
     Player.play(+b.dataset.i);
     tracklist.hidden = true;
   });
   document.addEventListener('click', e => { if (!tracklist.hidden && !e.target.closest('.np')) tracklist.hidden = true; });
   Player.on(() => { if (!tracklist.hidden) renderList(); });
+
+  /* ---------- the rose can take the colours of the cover art (switched on in the track list) ---------- */
+
+  const ROSE_THEME = { shades: ['#4a1121', '#7c1b35', '#b5284b', '#e3355f', '#ff9db3'], hot: '#ffc2cf', ringBack: '#5a2633', ringFront: '#ff9db3' };
+  let tint = false, theme = ROSE_THEME;
+  try { tint = localStorage.getItem('tint') === 'cover'; } catch (e) {}
+  const coverThemes = {};
+  function themeFrom(h, s) {
+    // grey covers give a grey, smoky rose instead of a random hue
+    const S = s < 0.12 ? 6 : Math.max(38, Math.min(85, s * 120));
+    const c = l => `hsl(${Math.round(h)}, ${Math.round(S)}%, ${l}%)`;
+    return { shades: [c(14), c(26), c(40), c(56), c(74)], hot: c(86), ringBack: c(22), ringFront: c(74) };
+  }
+  function coverTheme(src) {
+    if (coverThemes[src]) return Promise.resolve(coverThemes[src]);
+    return new Promise(res => {
+      const im = new Image();
+      im.onload = () => {
+        const c = document.createElement('canvas'); c.width = c.height = 32;
+        const g = c.getContext('2d'); g.drawImage(im, 0, 0, 32, 32);
+        const d = g.getImageData(0, 0, 32, 32).data, hist = new Float32Array(36);
+        let sat = 0, wsum = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i] / 255, gg = d[i + 1] / 255, b = d[i + 2] / 255;
+          const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), l = (mx + mn) / 2, dd = mx - mn;
+          if (dd < 0.001) continue;
+          const s = dd / (1 - Math.abs(2 * l - 1));
+          let h = mx === r ? ((gg - b) / dd) % 6 : mx === gg ? (b - r) / dd + 2 : (r - gg) / dd + 4;
+          h = (h * 60 + 360) % 360;
+          const w = s * (l > 0.12 && l < 0.88 ? 1 : 0.15);
+          hist[Math.floor(h / 10) % 36] += w; sat += s * w; wsum += w;
+        }
+        let bi = 0;
+        for (let i = 1; i < 36; i++) if (hist[i] > hist[bi]) bi = i;
+        const t = themeFrom(bi * 10 + 5, wsum ? (sat / wsum) * Math.min(1, wsum / 200) : 0);
+        coverThemes[src] = t;
+        res(t);
+      };
+      im.onerror = () => res(null);
+      im.src = src;
+    });
+  }
+  function applyTheme(t) {
+    theme = t || ROSE_THEME;
+    rose.setPalette(theme);
+    obj.setPalette(theme);
+    fx.setColors([theme.shades[0], theme.shades[2], theme.shades[3], theme.shades[4], theme.hot]);
+  }
+  async function retint() {
+    const t = Player.current || Player.tracks[0];
+    applyTheme(tint && t && t.cover ? await coverTheme(t.cover) : null);
+  }
+  Player.on(retint);
+
+  /* ---------- visualizer: everything but the rose goes away and it dances ---------- */
+
+  let viz = false;
+  const vizExit = document.createElement('button');
+  vizExit.type = 'button';
+  vizExit.className = 'viz-exit';
+  vizExit.textContent = '× exit visualizer';
+  vizExit.hidden = true;
+  document.body.append(vizExit);
+  function visualize(on) {
+    on = on == null ? !viz : on;
+    if (on && (view !== 'home' || state !== 'in' || busy)) return false;
+    viz = on;
+    home.classList.toggle('viz', on);
+    document.body.classList.toggle('viz', on);
+    vizExit.hidden = !on;
+    if (on) { unpreview(); wake(); }
+    return true;
+  }
+  vizExit.addEventListener('click', e => { e.stopPropagation(); visualize(false); });
+
+  /* ---------- posts as plain text, for cat and grep in the terminal ---------- */
+
+  const plain = md => md
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/\[\[redacted(?::(\d+))?(?:\|[^\]]+)?\]\]/g, (m, n) => '█'.repeat(+n || 10))
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '[fig: $1]')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\*\*|`/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  async function postText(p) {
+    if (mdCache[p.id] == null) {
+      try { const r = await fetch(`posts/${p.id}.md`, { cache: 'no-cache' }); mdCache[p.id] = r.ok ? await r.text() : ''; }
+      catch (e) { mdCache[p.id] = ''; }
+    }
+    return plain(mdCache[p.id]);
+  }
 
   /* ---------- phones: tilt to turn things ---------- */
 
@@ -772,7 +888,7 @@
           kind: 'p', x: q[0], y: q[1],
           vx: dx / d * sp + (Math.random() - 0.5) * 120, vy: dy / d * sp - 220 - Math.random() * 220,
           rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 9,
-          ch: CH[Math.random() * CH.length | 0], col: COLS[Math.random() * COLS.length | 0],
+          ch: CH[Math.random() * CH.length | 0], col: theme.shades[1 + (Math.random() * 4 | 0)],
           s: 9 + Math.random() * 9, ph: Math.random() * 6.28, a: 1, landed: false, hy: 0, hv: 0, tx: 0, ty: 0
         };
       });
@@ -816,7 +932,7 @@
       g.globalAlpha = p.a * (view === 'post' ? 0.45 : 0.92);
       g.font = p.s + 'px Consolas, "IBM Plex Mono", monospace';
       if (p.kind === 'r') {
-        g.fillStyle = '#ff9db3'; g.fillText('@', 0, 0);
+        g.fillStyle = theme.shades[4]; g.fillText('@', 0, 0);
         g.fillStyle = '#5e6b62'; g.fillText(',', 0, p.s * 0.75); g.fillText('|', 0, p.s * 1.3);
       } else {
         g.fillStyle = p.col; g.fillText(p.ch, 0, 0);

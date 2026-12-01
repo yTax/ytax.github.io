@@ -11,6 +11,7 @@
     opt = Object.assign({ font: 10, size: 0.36, spin: 0.3, tilt: 0.55, zoff: 0.1, accent: '#8a7f81', ring: '', click: null }, opt);
     // 1-5 shades, 6 encrypted, 7 hot hex, 8 accent
     const pal = ['', '#4a1121', '#7c1b35', '#b5284b', '#e3355f', '#ff9db3', '#6e6868', '#ffc2cf', opt.accent];
+    let ringBack = '#5a2633', ringFront = '#ff9db3';
     const ctx = canvas.getContext('2d');
     let W = 0, H = 0, px = 1, g = null;
     let zb, kind, lum, chars, lvl, rnd, rev;
@@ -162,7 +163,7 @@
           (y2 > 0 ? back : frontRing).push([cx + x1 * S, cy - z2 * S, s[k], y2]);
         }
         ctx.font = (opt.font * 1.15) + 'px ' + MONO;
-        ctx.fillStyle = '#5a2633';
+        ctx.fillStyle = ringBack;
         back.forEach(q => ctx.fillText(q[2], q[0], q[1]));
       }
 
@@ -181,7 +182,7 @@
 
       if (ring) {
         ctx.font = (opt.font * 1.15) + 'px ' + MONO;
-        ctx.fillStyle = '#ff9db3';
+        ctx.fillStyle = ringFront;
         frontRing.forEach(q => ctx.fillText(q[2], q[0], q[1]));
       }
     }
@@ -196,6 +197,7 @@
       setSpin(v) { spin = v; },
       setRing(s) { ring = s; },
       setBeat(v) { beat = v; },
+      setPalette(t) { for (let i = 0; i < 5; i++) pal[i + 1] = t.shades[i]; pal[7] = t.hot; ringBack = t.ringBack; ringFront = t.ringFront; },
       setStage(v) { stageT = v; },
       kick(v) { burst = Math.max(burst, v * 0.4); },
       setExt(r, t) { extRot = r; extTilt = t; },
