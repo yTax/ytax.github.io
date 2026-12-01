@@ -1,0 +1,514 @@
+(() => {
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const HEX = '0123456789abcdef';
+  const hex = n => Array.from({ length: n }, () => HEX[Math.random() * 16 | 0]).join('');
+  const wait = ms => new Promise(r => setTimeout(r, still ? Math.min(ms, 30) : ms));
+  const dpr = () => Math.min(2, window.devicePixelRatio || 1);
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  const LINKS = [
+    ['github', 'https://github.com/yTax'],
+    ['discord', 'https://dsc.bio/clarke'],
+    ['spotify', 'https://open.spotify.com/artist/4iyvPP3oT3dM7INRbJjdoy'],
+    ['steam', 'https://steamcommunity.com/profiles/76561198855854971']
+  ];
+  const TAGS = ['reverse engineering', 'windows internals', 'go backends', 'taking software apart'];
+  const ABOUT = "most of my time goes into reverse engineering, malware analysis and windows internals. i like taking software apart to see how it protects itself, finding where it breaks, and then writing protection that's annoying to take apart.";
+
+  let POSTS = [];
+  let view = 'home', busy = false, current = null;
+
+  /* ---------- home ---------- */
+
+  const home = $('home'), roseCv = $('rose'), hint = $('hint'), nameEl = $('name');
+  const tag = $('tag'), tabs = $('tabs'), panel = $('panel'), mq = $('mq'), tilde = $('tilde');
+  let state = 'intro';
+
+  const rose = asciiView(roseCv, { font: 10, click: () => (state === 'bud' ? enter() : rose.toggle()) });
+  rose.setShape(OBJECTS.rose);
+  fit(roseCv, rose);
+
+  function fit(canvas, v) {
+    const go = () => { const r = canvas.getBoundingClientRect(); if (r.width) v.resize(r.width, r.height, dpr()); };
+    new ResizeObserver(go).observe(canvas);
+    go();
+  }
+
+  mq.firstElementChild.innerHTML = Array(8).fill(LINKS.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">« ${n} »</a>`).join('')).join('');
+
+  let tab = 'projects';
+  function renderPanel() {
+    if (tab === 'about') { panel.innerHTML = `<p class="about">${ABOUT}</p>`; return; }
+    if (tab === 'links') {
+      panel.innerHTML = LINKS.map(([n, u]) => `<a class="row" href="${u}" target="_blank" rel="noopener"><span>${n}</span><span>${u.replace('https://', '')}</span></a>`).join('');
+      return;
+    }
+    const list = POSTS.filter(p => p.kind === tab);
+    panel.innerHTML = list.length
+      ? list.map(p => `<button type="button" class="row${p.locked ? ' locked' : ''}" data-id="${p.id}"><span${p.locked ? ' data-scramble="' + p.title.length + '"' : ''}>${p.locked ? hex(p.title.length) : p.title}</span><span>${esc(p.locked ? p.locked : p.blurb)}</span></button>`).join('')
+      : '<p class="about">nothing here yet.</p>';
+  }
+  tabs.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    e.stopPropagation();
+    tab = b.dataset.t;
+    tabs.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    renderPanel();
+  });
+  panel.addEventListener('click', e => {
+    const b = e.target.closest('button[data-id]');
+    if (b) { e.stopPropagation(); open(b.dataset.id); }
+  });
+  setInterval(() => document.querySelectorAll('[data-scramble]').forEach(s => { s.textContent = hex(+s.dataset.scramble); }), 140);
+
+  async function intro(skip) {
+    const type = $('type');
+    if (!skip) {
+      const lines = ['> ytax.cc', '> loading ytax.exe', '> packed · entropy 7.97'];
+      let out = '';
+      for (const l of lines) {
+        for (const ch of l) { out += ch; type.textContent = out + '_'; await wait(28); }
+        out += '\n'; await wait(260);
+      }
+      await wait(300);
+      type.textContent = '';
+      const t0 = performance.now(), D = still ? 80 : 1400, final = 'ytax';
+      while (true) {
+        const k = Math.min(1, (performance.now() - t0) / D), len = Math.round(12 - 8 * k), keep = Math.floor(k * 1.15 * final.length);
+        let s = '';
+        for (let i = 0; i < len; i++) s += i < keep && i < final.length ? final[i] : HEX[Math.random() * 16 | 0];
+        nameEl.textContent = s;
+        if (k >= 1) break;
+        await wait(40);
+      }
+    }
+    type.textContent = '';
+    nameEl.textContent = 'ytax';
+    roseCv.classList.add('on');
+    state = 'bud';
+    home.classList.add('bud');
+    hint.classList.add('on');
+  }
+
+  function enter() {
+    if (state !== 'bud') return;
+    state = 'in';
+    home.classList.remove('bud');
+    hint.classList.remove('on');
+    rose.decrypt();
+    [tag, tabs, panel, mq, tilde].forEach((el, i) => setTimeout(() => el.classList.add('on'), still ? 0 : 500 + i * 160));
+    cycleTags();
+    if (Player.start()) $('np').hidden = false;
+  }
+  home.addEventListener('click', e => { if (!e.target.closest('a,button')) enter(); });
+
+  function cycleTags() {
+    let i = 0, n = 0, dir = 1;
+    const step = () => {
+      const w = TAGS[i];
+      n += dir; tag.textContent = w.slice(0, n);
+      if (dir > 0 && n >= w.length) { dir = -1; setTimeout(step, 1700); }
+      else if (dir < 0 && n <= 0) { dir = 1; i = (i + 1) % TAGS.length; setTimeout(step, 260); }
+      else setTimeout(step, dir > 0 ? 55 : 24);
+    };
+    setTimeout(step, still ? 0 : 900);
+  }
+
+  /* ---------- particles, for moving between pages ---------- */
+
+  const fx = (() => {
+    const c = $('fx'), ctx = c.getContext('2d'), cap = $('fxcap');
+    const COLS = ['#5a1424', '#a2213f', '#e3355f', '#ff9db3', '#ffe3ea'];
+    let W = 0, H = 0, N = 0, px, py, vx, vy, tx, ty, tone, on = false, alpha = 0, alphaT = 0;
+
+    function size() {
+      W = innerWidth; H = innerHeight;
+      c.width = W * dpr(); c.height = H * dpr();
+      ctx.setTransform(dpr(), 0, 0, dpr(), 0, 0);
+    }
+    function start(from) {
+      size();
+      N = W < 700 ? 1800 : 3200;
+      px = new Float32Array(N); py = new Float32Array(N); vx = new Float32Array(N); vy = new Float32Array(N);
+      tx = new Float32Array(N); ty = new Float32Array(N); tone = new Uint8Array(N);
+      for (let i = 0; i < N; i++) {
+        const q = from.length ? from[(i * 7919) % from.length] : [W / 2 + (Math.random() - 0.5) * 200, H / 2 + (Math.random() - 0.5) * 200];
+        px[i] = tx[i] = q[0] + (Math.random() - 0.5) * 4;
+        py[i] = ty[i] = q[1] + (Math.random() - 0.5) * 4;
+        vx[i] = (Math.random() - 0.5) * 6; vy[i] = (Math.random() - 0.5) * 6;
+        tone[i] = Math.random() * 5 | 0;
+      }
+      on = true; alpha = alphaT = 1;
+      c.classList.add('on');
+    }
+    function to(pts) {
+      if (!pts.length) return;
+      const off = Math.random() * pts.length | 0;
+      for (let i = 0; i < N; i++) {
+        const q = pts[(i * 7919 + off) % pts.length];
+        tx[i] = q[0] + (Math.random() - 0.5) * 2; ty[i] = q[1] + (Math.random() - 0.5) * 2;
+      }
+    }
+    function text(str) {
+      const o = document.createElement('canvas'); o.width = W; o.height = H;
+      const g = o.getContext('2d'), fs = Math.min(H * 0.2, W * 1.25 / Math.max(4, str.length));
+      g.font = `600 ${fs}px "IBM Plex Mono", Consolas, monospace`;
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
+      g.fillText(str, W / 2, H * 0.42);
+      const d = g.getImageData(0, 0, W, H).data, pts = [];
+      for (let y = 0; y < H; y += 3) for (let x = 0; x < W; x += 3) if (d[(y * W + x) * 4 + 3] > 128) pts.push([x, y]);
+      cap.style.top = (H * 0.42 + fs * 0.62) + 'px';
+      return pts;
+    }
+    function caption(s) { cap.textContent = s || ''; cap.classList.toggle('on', !!s); }
+    function fade() { alphaT = 0; }
+    function step(dt) {
+      if (!on) return;
+      alpha += (alphaT - alpha) * Math.min(1, dt * 5);
+      const f = Math.min(3, dt * 60), damp = Math.pow(0.8, f);
+      for (let i = 0; i < N; i++) {
+        vx[i] += (tx[i] - px[i]) * 0.06 * f; vy[i] += (ty[i] - py[i]) * 0.06 * f;
+        vx[i] *= damp; vy[i] *= damp;
+        px[i] += vx[i] * Math.min(f, 1.5); py[i] += vy[i] * Math.min(f, 1.5);
+      }
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = alpha;
+      for (let k = 0; k < 5; k++) {
+        ctx.fillStyle = COLS[k];
+        for (let i = 0; i < N; i++) if (tone[i] === k) ctx.fillRect(px[i], py[i], 1.6, 1.6);
+      }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      if (alphaT === 0 && alpha < 0.02) { on = false; ctx.clearRect(0, 0, W, H); c.classList.remove('on'); }
+    }
+    return { start, to, text, caption, fade, step };
+  })();
+
+  const screenPts = (canvas, v) => {
+    const r = canvas.getBoundingClientRect();
+    return v.targets().map(([x, y]) => [r.left + x, r.top + y]);
+  };
+
+  /* ---------- posts ---------- */
+
+  const post = $('post'), objCv = $('obj'), md = $('md'), chapEl = $('chapters');
+  const obj = asciiView(objCv, { font: 9, size: 0.34, spin: 0.35, tilt: 0.5 });
+  fit(objCv, obj);
+
+  const mdCache = {};
+  async function body(p) {
+    if (p.locked) {
+      return {
+        html: `<p class="locked-note">${esc(p.locked)}.</p><p>${esc(p.blurb)}</p><pre class="cipher" data-cipher>${hex(900)}</pre>`,
+        chapters: []
+      };
+    }
+    if (!mdCache[p.id]) {
+      try { const r = await fetch(`posts/${p.id}.md`, { cache: 'no-cache' }); mdCache[p.id] = r.ok ? await r.text() : 'this post is missing.'; }
+      catch (e) { mdCache[p.id] = 'could not load this post.'; }
+    }
+    return renderMd(mdCache[p.id]);
+  }
+
+  async function fill(p) {
+    const b = await body(p);
+    $('kicker').textContent = (p.kind === 'research' ? 'research' : 'project') + (p.date ? ' · ' + p.date : '') + (p.tags ? ' · ' + p.tags : '');
+    $('ptitle').textContent = p.title;
+    $('pblurb').textContent = p.blurb;
+    $('crumb').textContent = 'ytax.cc / ' + p.kind + ' / ' + p.id;
+    md.innerHTML = b.html;
+    chapEl.innerHTML = b.chapters.map((c, i) => `<li><button type="button" data-c="${c.id}"><i>${String(i + 1).padStart(2, '0')}</i>${esc(c.title)}</button></li>`).join('');
+    chapters = b.chapters;
+    const list = POSTS.filter(x => x.kind === p.kind), i = list.indexOf(p);
+    const prev = list[i - 1], next = list[i + 1];
+    $('pnext').innerHTML = (prev ? `<button type="button" data-id="${prev.id}">← <b>${prev.locked ? hex(prev.title.length) : prev.title}</b></button>` : '<span></span>') +
+      (next ? `<button type="button" data-id="${next.id}"><b>${next.locked ? hex(next.title.length) : next.title}</b> →</button>` : '');
+    obj.setShape(OBJECTS.get(p.object));
+    obj.setRing(p.locked ? 'locked' : p.title);
+    obj.setTilt(0.5); obj.setSpin(0.35);
+    obj.lock(!!p.locked);
+    obj.encrypt();
+    figures();
+    watchChapters();
+  }
+
+  async function open(id, instant) {
+    const p = POSTS.find(x => x.id === id);
+    if (!p || busy || (view === 'post' && current === p)) return;
+    busy = true;
+    const from = view === 'home' ? screenPts(roseCv, rose) : screenPts(objCv, obj);
+    const fromEl = view === 'home' ? home : post;
+    current = p;
+    setHash(p.id);
+
+    if (instant || still) {
+      await fill(p);
+      home.hidden = true; post.hidden = false; post.classList.remove('ghost');
+      scrollTo(0, 0); view = 'post';
+      setTimeout(() => obj.decrypt(), 300);
+      busy = false;
+      return;
+    }
+
+    fx.start(from);
+    fromEl.classList.add(fromEl === home ? 'gone' : 'ghost');
+    await wait(120);
+    fx.to(fx.text(p.locked ? hex(p.title.length) : p.title));
+    fx.caption(p.locked ? p.locked : p.blurb);
+    const loading = fill(p);
+    await wait(1150);
+    await loading;
+
+    home.hidden = true; home.classList.remove('gone');
+    post.hidden = false; post.classList.add('ghost');
+    scrollTo(0, 0);
+    view = 'post';
+    obj.frame(performance.now() / 1000, 0);
+    fx.caption('');
+    fx.to(screenPts(objCv, obj));
+    await wait(850);
+    post.classList.remove('ghost');
+    fx.fade();
+    setTimeout(() => obj.decrypt(), 250);
+    busy = false;
+  }
+
+  async function goHome(instant) {
+    if (view !== 'post' || busy) return;
+    busy = true;
+    setHash('');
+    if (instant || still) {
+      post.hidden = true; home.hidden = false; view = 'home'; current = null;
+      busy = false; return;
+    }
+    fx.start(screenPts(objCv, obj));
+    post.classList.add('ghost');
+    await wait(150);
+    post.hidden = true;
+    home.hidden = false; home.classList.add('gone');
+    scrollTo(0, 0);
+    view = 'home'; current = null;
+    rose.frame(performance.now() / 1000, 0);
+    fx.to(screenPts(roseCv, rose));
+    await wait(900);
+    home.classList.remove('gone');
+    fx.fade();
+    busy = false;
+  }
+
+  $('back').addEventListener('click', () => goHome());
+  $('pnext').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) open(b.dataset.id); });
+
+  /* chapters: the list next to the object, and the object reacts as you move through them */
+  let chapters = [], chapObs = null, activeChap = -1;
+  function watchChapters() {
+    if (chapObs) chapObs.disconnect();
+    activeChap = -1;
+    const heads = chapters.map(c => document.getElementById(c.id)).filter(Boolean);
+    if (!heads.length) return;
+    chapObs = new IntersectionObserver(entries => {
+      entries.forEach(en => {
+        if (!en.isIntersecting) return;
+        const i = heads.indexOf(en.target);
+        if (i === activeChap) return;
+        activeChap = i;
+        chapEl.querySelectorAll('button').forEach((b, k) => b.classList.toggle('on', k === i));
+        obj.pulse();
+        obj.setTilt(0.32 + (i % 4) * 0.16);
+        obj.setSpin(0.3 + (i % 3) * 0.15);
+      });
+    }, { rootMargin: '0px 0px -60% 0px' });
+    heads.forEach(h => chapObs.observe(h));
+  }
+  chapEl.addEventListener('click', e => {
+    const b = e.target.closest('button[data-c]');
+    if (b) document.getElementById(b.dataset.c).scrollIntoView({ behavior: still ? 'auto' : 'smooth' });
+  });
+
+  /* figures: drawn as characters first, then the real image decrypts over them */
+  const RAMP = ' .:-=+*#%@';
+  function figures() {
+    const obs = new IntersectionObserver(entries => entries.forEach(en => {
+      if (!en.isIntersecting) return;
+      obs.unobserve(en.target);
+      reveal(en.target);
+    }), { rootMargin: '0px 0px -15% 0px' });
+    md.querySelectorAll('.fig').forEach(f => {
+      obs.observe(f);
+      f.querySelector('.fig-box').addEventListener('click', () => lightbox(f));
+    });
+  }
+  function reveal(f) {
+    const img = f.querySelector('img'), cv = f.querySelector('canvas'), box = f.querySelector('.fig-box');
+    img.onload = () => {
+      box.classList.add('sized');
+      requestAnimationFrame(() => {
+        const r = cv.getBoundingClientRect(), g = cv.getContext('2d');
+        cv.width = r.width * dpr(); cv.height = r.height * dpr();
+        g.setTransform(dpr(), 0, 0, dpr(), 0, 0);
+        const cw = 7, ch = 12, cols = Math.floor(r.width / cw), rows = Math.floor(r.height / ch);
+        const s = document.createElement('canvas'); s.width = cols; s.height = rows;
+        const sg = s.getContext('2d'); sg.drawImage(img, 0, 0, cols, rows);
+        const d = sg.getImageData(0, 0, cols, rows).data;
+        g.font = '11px ' + 'Consolas, "IBM Plex Mono", monospace'; g.textBaseline = 'top';
+        for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+          const i = (y * cols + x) * 4, l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255;
+          const k = Math.min(RAMP.length - 1, l * RAMP.length | 0);
+          if (!k) continue;
+          g.fillStyle = l > 0.6 ? '#ff9db3' : l > 0.3 ? '#b5284b' : '#5a1424';
+          g.fillText(RAMP[k], x * cw, y * ch);
+        }
+        setTimeout(() => f.classList.add('go'), still ? 0 : 700);
+      });
+    };
+    img.onerror = () => {
+      const g = cv.getContext('2d'), r = cv.getBoundingClientRect();
+      cv.width = r.width; cv.height = r.height;
+      g.fillStyle = '#6b6464'; g.font = '12px Consolas, monospace';
+      g.fillText('[ image missing: ' + f.dataset.src + ' ]', 16, 24);
+    };
+    img.src = f.dataset.src;
+  }
+  function lightbox(f) {
+    const lb = $('lightbox'), img = f.querySelector('img');
+    if (!img.complete || !img.naturalWidth) return;
+    lb.innerHTML = `<img src="${img.src}" alt="${esc(img.alt)}"><p>${f.querySelector('figcaption').innerHTML}</p>`;
+    lb.hidden = false;
+  }
+  $('lightbox').addEventListener('click', () => { $('lightbox').hidden = true; });
+
+  /* redactions: hover scrambles the bar, click gets told off */
+  md.addEventListener('pointerover', e => {
+    const r = e.target.closest('.redact'); if (!r || r._t) return;
+    r.classList.add('live');
+    r._t = setInterval(() => { r.textContent = hex(+r.dataset.n); }, 70);
+  });
+  md.addEventListener('pointerout', e => {
+    const r = e.target.closest('.redact'); if (!r || r.contains(e.relatedTarget)) return;
+    clearInterval(r._t); r._t = null;
+    r.classList.remove('live'); r.textContent = '█'.repeat(+r.dataset.n);
+  });
+  md.addEventListener('click', e => {
+    const r = e.target.closest('.redact'); if (!r) return;
+    r.classList.remove('nope'); void r.offsetWidth; r.classList.add('nope');
+    setTimeout(() => r.classList.remove('nope'), 1400);
+  });
+
+  /* reading progress: the post's address decrypts as you read */
+  const prog = $('progress');
+  let progT = 0;
+  function progress(t) {
+    if (t - progT < 0.08 || !current) return;
+    progT = t;
+    const max = document.documentElement.scrollHeight - innerHeight;
+    const k = max > 0 ? Math.min(1, scrollY / max) : 1;
+    const target = ('ytax.cc/#' + current.id).padEnd(22, ' ').slice(0, 22), n = Math.round(k * target.length);
+    prog.innerHTML = `<b>${esc(target.slice(0, n))}</b>${hex(target.length - n)}`;
+  }
+
+  /* ---------- now playing ---------- */
+
+  const npBars = $('npbars'), npTitle = $('nptitle');
+  const BARS = '▁▂▃▄▅▆▇█';
+  npBars.addEventListener('click', () => Player.mute());
+  npTitle.addEventListener('click', () => (Player.playing ? Player.next() : Player.start()));
+  Player.on(() => {
+    const t = Player.current;
+    npTitle.textContent = t ? t.title : '';
+    npBars.classList.toggle('muted', Player.muted);
+    npBars.setAttribute('aria-label', Player.muted ? 'unmute' : 'mute');
+  });
+  function bars() {
+    if ($('np').hidden) return;
+    const v = Player.bars(10);
+    npBars.textContent = v.map(x => BARS[Math.min(7, x * 8 | 0)]).join('');
+  }
+
+  /* ---------- hidden terminal ---------- */
+
+  const term = $('term'), tout = $('termout'), tin = $('termin');
+  const print = (s, cls) => { tout.insertAdjacentHTML('beforeend', (cls ? `<span class="${cls}">${esc(s)}</span>` : esc(s)) + '\n'); tout.scrollTop = tout.scrollHeight; };
+  const CMDS = {
+    help() { print('ls · open <post> · tracks · play [n] · next · mute · whoami · clear · exit', 'd'); },
+    ls() { POSTS.forEach(p => print(`${p.kind.padEnd(9)} ${p.locked ? hex(p.title.length) : p.id}`)); },
+    open(a) { const p = POSTS.find(x => x.id === a[0] || x.title === a[0]); if (!p) return print('no such post. try ls', 'r'); closeTerm(); open(p.id); },
+    tracks() { if (!Player.tracks.length) return print('no tracks yet', 'd'); Player.tracks.forEach((t, i) => print(`${i + 1}. ${t.title}${i === Player.index && Player.playing ? '  ← playing' : ''}`)); },
+    play(a) { if (!Player.tracks.length) return print('no tracks yet', 'd'); Player.play(a[0] ? +a[0] - 1 : Player.index); $('np').hidden = false; print('▶ ' + Player.current.title); },
+    next() { if (Player.next()) print('▶ ' + Player.current.title); else print('no tracks yet', 'd'); },
+    mute() { print(Player.mute() ? 'muted' : 'unmuted', 'd'); },
+    whoami() { print('ytax'); },
+    sudo() { print('nice try', 'r'); },
+    clear() { tout.textContent = ''; },
+    exit() { closeTerm(); }
+  };
+  function openTerm() { term.hidden = false; if (!tout.textContent) print('ytax.cc · type help', 'r'); tin.focus(); }
+  function closeTerm() { term.hidden = true; }
+  $('termform').addEventListener('submit', e => {
+    e.preventDefault();
+    const line = tin.value.trim(); tin.value = '';
+    if (!line) return;
+    print('$ ' + line, 'd');
+    const [c, ...a] = line.split(/\s+/);
+    (CMDS[c.toLowerCase()] || (() => print(c + ': not found. try help', 'r')))(a);
+  });
+  tilde.addEventListener('click', e => { e.stopPropagation(); term.hidden ? openTerm() : closeTerm(); });
+  addEventListener('keydown', e => {
+    if (e.target === tin) { if (e.key === 'Escape' || e.key === '`') { e.preventDefault(); closeTerm(); } return; }
+    if (e.key === '`' || e.key === '~') { e.preventDefault(); term.hidden ? openTerm() : closeTerm(); }
+    else if (e.key === 'Escape') { if (!$('lightbox').hidden) $('lightbox').hidden = true; else if (view === 'post') goHome(); }
+  });
+
+  /* ---------- routing ---------- */
+
+  let ownHash = false;
+  function setHash(id) {
+    ownHash = true;
+    if (id) location.hash = id; else history.replaceState(null, '', location.pathname + location.search);
+    setTimeout(() => { ownHash = false; }, 0);
+  }
+  addEventListener('hashchange', () => {
+    if (ownHash) return;
+    const id = location.hash.slice(1);
+    if (id && POSTS.some(p => p.id === id)) open(id);
+    else if (!id) goHome();
+  });
+
+  /* ---------- loop + boot ---------- */
+
+  let last = performance.now();
+  function loop(now) {
+    const t = now / 1000, dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!document.hidden) {
+      if (!home.hidden) rose.frame(t, dt);
+      if (!post.hidden) { obj.frame(t, dt); progress(t); }
+      fx.step(dt);
+      bars();
+      const c = md.querySelector('[data-cipher]');
+      if (c && Math.random() < 0.2) c.textContent = hex(900);
+    }
+    requestAnimationFrame(loop);
+  }
+
+  (async () => {
+    try { const r = await fetch('posts/index.json', { cache: 'no-cache' }); POSTS = await r.json(); }
+    catch (e) { POSTS = []; }
+    renderPanel();
+    await Player.load();
+    requestAnimationFrame(loop);
+    const id = location.hash.slice(1);
+    if (id && POSTS.some(p => p.id === id)) {
+      await intro(true);
+      state = 'in'; home.classList.remove('bud'); hint.classList.remove('on'); rose.decrypt();
+      [tag, tabs, panel, mq, tilde].forEach(el => el.classList.add('on'));
+      cycleTags();
+      if (Player.tracks.length) { $('np').hidden = false; npTitle.textContent = '▶ ' + Player.tracks[0].title; }
+      open(id, true);
+    } else {
+      intro(false);
+    }
+  })();
+})();

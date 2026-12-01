@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ytax.cc</title>
+<meta name="description" content="ytax. reverse engineering, windows internals, go.">
+<meta name="theme-color" content="#000000">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+
+<main id="home" class="home">
+  <pre class="type" id="type"></pre>
+  <canvas class="rose" id="rose"></canvas>
+  <p class="hint" id="hint">click to decrypt</p>
+  <div class="center">
+    <h1 class="name" id="name"></h1>
+    <p class="tag fade" id="tag"></p>
+    <nav class="tabs fade" id="tabs">
+      <button type="button" data-t="projects" class="on">projects</button>
+      <button type="button" data-t="research">research</button>
+      <button type="button" data-t="about">about</button>
+      <button type="button" data-t="links">links</button>
+    </nav>
+    <div class="panel fade" id="panel"></div>
+    <div class="mq fade" id="mq"><div></div></div>
+  </div>
+  <button class="tilde fade" id="tilde" type="button" aria-label="open the terminal">~</button>
+</main>
+
+<article id="post" class="post" hidden>
+  <header class="post-top">
+    <button class="back" id="back" type="button">← back</button>
+    <span class="crumb" id="crumb"></span>
+  </header>
+  <div class="post-grid">
+    <div class="post-body">
+      <p class="kicker" id="kicker"></p>
+      <h1 class="post-title" id="ptitle"></h1>
+      <p class="post-blurb" id="pblurb"></p>
+      <div class="md" id="md"></div>
+      <nav class="post-next" id="pnext"></nav>
+    </div>
+    <aside class="post-side">
+      <div class="side-inner">
+        <canvas id="obj"></canvas>
+        <ol class="chapters" id="chapters"></ol>
+      </div>
+    </aside>
+  </div>
+  <div class="progress" id="progress" aria-hidden="true"></div>
+</article>
+
+<canvas class="fx" id="fx" aria-hidden="true"></canvas>
+<p class="fxcap" id="fxcap" aria-hidden="true"></p>
+
+<div class="np" id="np" hidden>
+  <button type="button" class="bars" id="npbars" aria-label="mute"></button>
+  <button type="button" class="title" id="nptitle" aria-label="next track"></button>
+</div>
+
+<div class="term" id="term" hidden role="dialog" aria-label="terminal">
+  <pre id="termout"></pre>
+  <form id="termform" autocomplete="off"><span>ytax@ytax.cc:~$</span><input id="termin" spellcheck="false" autocapitalize="off" aria-label="command"></form>
+</div>
+
+<div class="lightbox" id="lightbox" hidden></div>
+
+<noscript><p class="nojs">this site runs on javascript. <a href="https://github.com/yTax">github.com/yTax</a></p></noscript>
+
+<script src="js/objects.js"></script>
+<script src="js/ascii.js"></script>
+<script src="js/md.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
