@@ -15,7 +15,8 @@
 
 html { background: var(--bg); color: var(--fg); }
 body { margin: 0; font: 14px/1.7 var(--mono); -webkit-font-smoothing: antialiased; }
-* { box-sizing: border-box; }
+* { box-sizing: border-box; scrollbar-width: none; }
+::-webkit-scrollbar { display: none; }
 ::selection { background: var(--rose); color: #000; }
 a { color: inherit; }
 button, input { font: inherit; color: inherit; }
@@ -27,26 +28,26 @@ button, input { font: inherit; color: inherit; }
 @keyframes pulse { 50% { opacity: .4; } }
 @keyframes mq { to { transform: translateX(-50%); } }
 
-/* home */
-.home { position: relative; min-height: 100vh; min-height: 100dvh; padding-bottom: 56px; transition: opacity .35s; }
+/* home: always exactly one screen. the rose takes whatever height is left. */
+.home { position: relative; height: 100vh; height: 100dvh; display: flex; flex-direction: column; align-items: center; overflow: hidden; transition: opacity .35s; }
 .home.bud { cursor: pointer; }
 .home.gone { opacity: 0; }
-.rose { position: absolute; left: 0; top: 2vh; width: 100%; height: 56vh; opacity: 0; transition: opacity 1.2s; }
+.rose { position: relative; flex: 1 1 0; min-height: 0; width: 100%; margin-top: 2vh; opacity: 0; transition: opacity 1.2s; }
 .rose.on { opacity: 1; }
-.type { position: absolute; left: 50%; top: 40vh; transform: translate(-50%, -50%); margin: 0; white-space: pre; line-height: 1.8; }
-.hint { position: absolute; left: 0; right: 0; top: calc(55vh + clamp(34px, 6vw, 64px) * 1.2 + 24px); margin: 0; text-align: center; color: var(--rose-hi); letter-spacing: .2em; font-size: 12px; opacity: 0; transition: opacity .6s; pointer-events: none; }
-.hint.on { opacity: 1; animation: pulse 2s ease-in-out infinite; }
-.center { position: relative; z-index: 2; padding: 55vh var(--pad-r) 0 var(--pad-l); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; pointer-events: none; }
-.center > * { pointer-events: auto; }
+.type { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); margin: 0; white-space: pre; line-height: 1.8; z-index: 3; }
+.center { flex: none; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 var(--pad-r) 0 var(--pad-l); text-align: center; }
 .name { margin: 0; font-size: clamp(34px, 6vw, 64px); font-weight: 600; letter-spacing: .08em; line-height: 1.2; min-height: 1.2em; }
+.slot { position: relative; width: 100%; min-height: 1.7em; }
 .tag { margin: 0; color: var(--dim); min-height: 1.6em; }
 .tag::after { content: "_"; color: var(--rose); animation: blink 1s steps(1) infinite; }
+.hint { position: absolute; left: 0; right: 0; top: 0; margin: 0; text-align: center; color: var(--rose-hi); letter-spacing: .2em; font-size: 12px; line-height: 1.7em; opacity: 0; transition: opacity .6s; pointer-events: none; }
+.hint.on { opacity: 1; animation: pulse 2s ease-in-out infinite; }
 .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 8px; }
 .tabs button { background: none; border: 0; border-bottom: 1px solid transparent; color: var(--dim); padding: 6px 10px; cursor: pointer; }
 .tabs button:hover { color: var(--fg); }
 .tabs button.on { color: var(--fg); border-bottom-color: var(--rose); }
-.panel { width: 100%; max-width: 640px; text-align: left; min-height: 12em; }
-.row { display: grid; grid-template-columns: 12ch minmax(0, 1fr); gap: 16px; width: 100%; background: none; border: 0; padding: 8px 10px; text-align: left; cursor: pointer; text-decoration: none; line-height: 1.5; }
+.panel { width: 100%; max-width: 640px; text-align: left; height: min(216px, 30vh); overflow-y: auto; }
+.row { display: grid; grid-template-columns: 12ch minmax(0, 1fr); gap: 16px; width: 100%; background: none; border: 0; padding: 6px 10px; text-align: left; cursor: pointer; text-decoration: none; line-height: 1.5; }
 .row span:first-child { color: var(--rose-hi); overflow: hidden; text-overflow: ellipsis; }
 .row span:last-child { color: var(--dim); }
 .row:hover { background: #0f0a0b; }
@@ -54,7 +55,7 @@ button, input { font: inherit; color: inherit; }
 .row.locked span { color: var(--mute) !important; }
 .row.locked span:last-child { font-style: italic; }
 .about { padding: 0 10px; color: var(--text); margin: 0; }
-.mq { width: 100%; margin-top: 36px; overflow: hidden; white-space: nowrap; color: var(--dim); -webkit-mask: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); mask: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); }
+.mq { flex: none; width: 100%; margin: 18px 0 max(22px, env(safe-area-inset-bottom, 0px)); overflow: hidden; white-space: nowrap; color: var(--dim); -webkit-mask: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); mask: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); }
 .mq > div { display: inline-block; animation: mq 26s linear infinite; }
 .mq a { text-decoration: none; margin: 0 18px; }
 .mq a:hover { color: var(--rose-hi); }
