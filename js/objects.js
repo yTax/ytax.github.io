@@ -1,5 +1,5 @@
 // point clouds for every object on the site. z is up, everything fits in roughly a unit sphere.
-// k = 1 is the main surface (it gets encrypted), k = 2 is accent detail.
+// k = 1 is the main surface, k = 2 is detail, k = 3 is stem and leaves. an optional a[] darkens points that sit in shadow.
 (function () {
   'use strict';
 
@@ -85,12 +85,57 @@
     out[i] = r * Math.sin(th); out[i + 1] = r * Math.cos(th); out[i + 2] = X * (x * Math.cos(phi) - y * Math.sin(phi));
   }
   const NX = 50, NT = 820, T0 = -2 * Math.PI, T1 = 15 * Math.PI;
+
+  // a leaf: base point, direction it grows in, length, width, how much the tip droops
+  function leaf(c, b, d, len, wid, droop, k) {
+    const dl = Math.hypot(d[0], d[1], d[2]); d = d.map(v => v / dl);
+    let s = [d[1], -d[0], 0], sl = Math.hypot(s[0], s[1]);
+    if (sl < 1e-3) { s = [1, 0, 0]; sl = 1; }
+    s = s.map(v => v / sl);
+    const m = [s[1] * d[2] - s[2] * d[1], s[2] * d[0] - s[0] * d[2], s[0] * d[1] - s[1] * d[0]];
+    const f = (u, v) => {
+      const w = wid * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.7)), 0.85), fold = Math.abs(v) * w * 0.45;
+      return [0, 1, 2].map(q => b[q] + d[q] * len * u + s[q] * v * w + m[q] * fold - (q === 2 ? droop * u * u : 0));
+    };
+    const nu = 34, nv = 12, e = 0.01;
+    for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
+      const u = i / nu, v = j / nv * 2 - 1, p = f(u, v);
+      const a1 = f(Math.min(1, u + e), v), a0 = f(Math.max(0, u - e), v), b1 = f(u, Math.min(1, v + e)), b0 = f(u, Math.max(-1, v - e));
+      const ux = a1[0] - a0[0], uy = a1[1] - a0[1], uz = a1[2] - a0[2], vx = b1[0] - b0[0], vy = b1[1] - b0[1], vz = b1[2] - b0[2];
+      c.add(p[0], p[1], p[2], uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx, k);
+    }
+  }
+
+  // stem, leaves and thorns don't change as the rose opens, so they're built once
+  const stemX = z => 0.06 * Math.sin((-0.12 - z) / 0.9 * 2.4);
   const stem = new Cloud();
-  tube(stem, Array.from({ length: 30 }, (_, i) => { const t = i / 29; return [0.06 * Math.sin(t * 2.4), 0, -0.12 - t * 0.82]; }), 0.022, 6, 2);
+  tube(stem, Array.from({ length: 30 }, (_, i) => { const z = -0.1 - i / 29 * 0.92; return [stemX(z), 0, z]; }), 0.024, 10, 3);
+  [[-0.66, 0.3, 0.32], [-0.66, 0.95, 0.22], [-0.66, -0.35, 0.22]].forEach(([z, a, len]) =>
+    leaf(stem, [stemX(z), 0, z], [Math.cos(a), Math.sin(a), 0.55], len, len * 0.36, len * 0.35, 3));
+  leaf(stem, [stemX(-0.84), 0, -0.84], [-0.9, -0.3, 0.6], 0.26, 0.095, 0.08, 3);
+  [[-0.56, 2.4], [-0.76, 4.1], [-0.94, 0.9]].forEach(([z, a]) => {
+    const x = stemX(z), dx = Math.cos(a), dy = Math.sin(a);
+    tube(stem, [[x + dx * 0.02, dy * 0.02, z], [x + dx * 0.05, dy * 0.05, z - 0.02]], 0.01, 6, 3);
+  });
+  sphere(stem, 0, 0, -0.07, 0.075, 420, 3);
   const stemC = stem.done();
+
   function rose(o) {
-    const n = NX * NT, P = new Float32Array((n + stemC.k.length) * 3), N = new Float32Array(P.length), K = new Uint8Array(n + stemC.k.length);
-    for (let a = 0; a < NX; a++) for (let b = 0; b < NT; b++) rosePt(a / (NX - 1), T0 + (T1 - T0) * b / (NT - 1), o, P, (a * NT + b) * 3);
+    // sepals hug the bud, then fold back as it opens
+    const sep = new Cloud();
+    for (let i = 0; i < 5; i++) {
+      const a = i / 5 * 2 * Math.PI + 0.3;
+      leaf(sep, [0.05 * Math.cos(a), 0.05 * Math.sin(a), -0.05], [Math.cos(a), Math.sin(a), 1.6 - 2.3 * o], 0.27, 0.05, 0.03 + 0.1 * o, 3);
+    }
+    const sepC = sep.done();
+    const n = NX * NT, extra = stemC.k.length + sepC.k.length, all = n + extra;
+    const P = new Float32Array(all * 3), N = new Float32Array(all * 3), K = new Uint8Array(all), A = new Float32Array(all);
+    for (let a = 0; a < NX; a++) for (let b = 0; b < NT; b++) {
+      rosePt(a / (NX - 1), T0 + (T1 - T0) * b / (NT - 1), o, P, (a * NT + b) * 3);
+      // inner petals and petal bases sit in shadow, the outer edges catch the light
+      const x = a / (NX - 1), inner = b / (NT - 1);
+      A[a * NT + b] = (0.35 + 0.65 * Math.sqrt(1 - inner)) * (0.4 + 0.6 * Math.pow(x, 0.7)) * (x > 0.9 ? 1.25 : 1);
+    }
     for (let a = 0; a < NX; a++) for (let b = 0; b < NT; b++) {
       const i = (a * NT + b) * 3, s1 = a < NX - 1 ? 1 : -1, s2 = b < NT - 1 ? 1 : -1;
       const ia = ((a + s1) * NT + b) * 3, ib = (a * NT + b + s2) * 3;
@@ -101,7 +146,10 @@
     }
     K.fill(1, 0, n);
     P.set(stemC.p, n * 3); N.set(stemC.n, n * 3); K.set(stemC.k, n);
-    return { p: P, n: N, k: K };
+    const m = n + stemC.k.length;
+    P.set(sepC.p, m * 3); N.set(sepC.n, m * 3); K.set(sepC.k, m);
+    A.fill(1, n);
+    return { p: P, n: N, k: K, a: A };
   }
 
   const make = {

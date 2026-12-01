@@ -7,21 +7,82 @@
   const RAMP = '.,:;=+*xoO0#%@';
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // colour slots. MAIN is the surface (8 shades), SEC is detail and encrypted hex, STEM is the stem and leaves.
+  const MAIN = 1, SEC = 9, STEM = 14, HOT = 19, SPEC = 20, MOTE = 21, NL = 23;
+  const DEF = {
+    ramp: ['#2a0a13', '#4a1121', '#6e1830', '#962240', '#c22c52', '#e3355f', '#ff7593', '#ffb3c4'],
+    sec: ['#2a2426', '#433a3d', '#62585b', '#877c7f', '#b3a8ab'],
+    stem: ['#18301f', '#25472f', '#356343', '#4f8a5f', '#86b892'],
+    hot: '#ffc2cf', spec: '#fff2f5', ringBack: '#5a2633', ringFront: '#ff9db3', mote: ['#5a2030', '#ff9db3']
+  };
+
   window.asciiView = function (canvas, opt) {
-    opt = Object.assign({ font: 10, size: 0.36, spin: 0.3, tilt: 0.55, zoff: 0.1, accent: '#8a7f81', ring: '', click: null }, opt);
-    // 1-5 shades, 6 encrypted, 7 hot hex, 8 accent
-    const pal = ['', '#4a1121', '#7c1b35', '#b5284b', '#e3355f', '#ff9db3', '#6e6868', '#ffc2cf', opt.accent];
-    let ringBack = '#5a2633', ringFront = '#ff9db3';
+    opt = Object.assign({
+      font: 10, size: 0.36, spin: 0.3, tilt: 0.55, zoff: 0.1, ring: '', click: null,
+      edge: 0.45,   // depth jump (object units) where one surface overlaps another, drawn as an outline
+      outline: false, // also outline the silhouette
+      gamma: 1.4,   // contrast of the shading
+      bloom: 0.5,   // glow strength
+      motes: 0,     // dust floating around the object
+      sway: 0,      // petals breathing
+      puff: 0       // how far the shape opens up on a kick
+    }, opt);
+    const pal = new Array(NL).fill('');
+    let ringBack, ringFront;
+    function paint(t) {
+      t = t || {};
+      const ramp = t.ramp || DEF.ramp, sec = t.sec || DEF.sec, stem = t.stem || DEF.stem, mote = t.mote || DEF.mote;
+      for (let i = 0; i < 8; i++) pal[MAIN + i] = ramp[i];
+      for (let i = 0; i < 5; i++) { pal[SEC + i] = sec[i]; pal[STEM + i] = stem[i]; }
+      pal[HOT] = t.hot || DEF.hot; pal[SPEC] = t.spec || DEF.spec;
+      pal[MOTE] = mote[0]; pal[MOTE + 1] = mote[1];
+      ringBack = t.ringBack || DEF.ringBack; ringFront = t.ringFront || DEF.ringFront;
+    }
+    paint();
+
     const ctx = canvas.getContext('2d');
     let W = 0, H = 0, px = 1, g = null;
-    let zb, kind, lum, chars, lvl, rnd, rev;
+    let zb, kind, lum, spc, chars, lvl, rnd, rev, rowMask, minC, maxC, buf;
     let cloud = null, dyn = null, open = 1, openT = 1, lastOpen = -1;
-    let enc = 1, encT = 1, dec = false, locked = false;
+    let enc = 1, encT = 1, dec = false, locked = false, glinted = false, sweep = 9;
     let rot = 0.6, tilt = opt.tilt, tiltT = opt.tilt, spin = opt.spin, burst = 0, ring = opt.ring;
     let beat = 0, extRot = 0, extTilt = 0, extRotS = 0, extTiltS = 0;
     let stage = 0, stageT = 0, pox = new Float32Array(1), poy = pox, poz = pox, por = pox;
     const ptr = { x: 0, y: 0, in: false, down: false, lastX: 0, moved: 0, sx: 0, sy: 0 };
     let lit = [];
+
+    // dust: radius, angle, height, speed, phase
+    const M = opt.motes, mr = new Float32Array(M), ma = new Float32Array(M), mz = new Float32Array(M), mw = new Float32Array(M), mp = new Float32Array(M);
+    for (let m = 0; m < M; m++) {
+      mr[m] = 0.3 + Math.sqrt(Math.random()) * 1.05; ma[m] = Math.random() * 6.283; mz[m] = -0.95 + Math.random() * 2.1;
+      mw[m] = (0.05 + Math.random() * 0.12) / mr[m]; mp[m] = Math.random() * 6.283;
+    }
+
+    // glow: the frame is halved four times and the two smallest are added back on top
+    const blur = [];
+    function bloom(a) {
+      if (!a || !canvas.width) return;
+      let src = canvas, w = canvas.width, h = canvas.height;
+      for (let k = 0; k < 4; k++) {
+        w = Math.max(1, w >> 1); h = Math.max(1, h >> 1);
+        if (!blur[k]) { const c = document.createElement('canvas'); blur[k] = { c, g: c.getContext('2d') }; }
+        const b = blur[k];
+        if (b.c.width !== w || b.c.height !== h) { b.c.width = w; b.c.height = h; }
+        b.g.globalCompositeOperation = 'copy';
+        b.g.imageSmoothingEnabled = true;
+        b.g.drawImage(src, 0, 0, w, h);
+        src = b.c;
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.imageSmoothingEnabled = true;
+      ctx.globalAlpha = Math.min(1, a * 0.8);
+      ctx.drawImage(blur[2].c, 0, 0, canvas.width, canvas.height);
+      ctx.globalAlpha = Math.min(1, a);
+      ctx.drawImage(blur[3].c, 0, 0, canvas.width, canvas.height);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+    }
 
     function grid() {
       ctx.font = opt.font + 'px ' + MONO;
@@ -29,8 +90,9 @@
       const cols = Math.max(8, Math.floor(W / cw)), rows = Math.max(8, Math.floor(H / ch));
       g = { cw, ch, cols, rows, ox: (W - cols * cw) / 2, oy: (H - rows * ch) / 2 };
       const n = cols * rows;
-      zb = new Float32Array(n); kind = new Uint8Array(n); lum = new Float32Array(n);
+      zb = new Float32Array(n); kind = new Uint8Array(n); lum = new Float32Array(n); spc = new Float32Array(n);
       chars = new Uint16Array(n); lvl = new Uint8Array(n); rnd = new Float32Array(n); rev = new Float32Array(n);
+      rowMask = new Uint32Array(rows); minC = new Int32Array(rows); maxC = new Int32Array(rows); buf = new Uint16Array(cols);
       for (let i = 0; i < n; i++) {
         rnd[i] = Math.random();
         const dx = (i % cols - cols / 2) / (cols / 2), dy = ((i / cols | 0) - rows * 0.45) / (rows / 2);
@@ -78,6 +140,10 @@
       if (!cloud) return;
       enc += (encT - enc) * Math.min(1, dt * (dec ? 0.9 : 2.4));
       burst = Math.max(0, burst - dt * 1.4);
+      // a glint runs across once the decrypt finishes
+      if (dec && enc < 0.05 && !glinted) { glinted = true; sweep = -0.4; }
+      if (!dec) glinted = false;
+      if (sweep < 2) sweep += dt * (still ? 99 : 0.85);
       if (ptr.down) rot += (ptr.x - ptr.lastX) * 0.012;
       else if (!still) rot += dt * spin * (1 + burst * 6);
       ptr.lastX = ptr.x;
@@ -88,12 +154,16 @@
 
       zb.fill(-1e9); kind.fill(0);
       const ca = Math.cos(rot + extRotS), sa = Math.sin(rot + extRotS), ct = Math.cos(tilt), st = Math.sin(tilt);
-      const S = Math.min(W, H * 1.3) * opt.size * (1 + beat * 0.09), cx = W / 2, cy = H * 0.5;
+      const S = Math.min(W, H * 1.3) * opt.size * (1 + beat * 0.04), cx = W / 2, cy = H * 0.5;
       const R = Math.min(W, H) * 0.16, R2 = R * R;
-      let lx = -0.45 + (ptr.in ? (ptr.x / W - 0.5) * 0.9 : 0), ly = -0.55, lz = 0.7;
-      const ll = Math.hypot(lx, ly, lz); lx /= ll; ly /= ll; lz /= ll;
+      // key light from the upper left, drifting slowly. the mouse pulls it around.
+      let lx = -0.45 + (still ? 0 : Math.sin(t * 0.23) * 0.3) + (ptr.in ? (ptr.x / W - 0.5) * 0.9 : 0), ly = -0.55, lz = 0.7;
+      let ll = Math.hypot(lx, ly, lz); lx /= ll; ly /= ll; lz /= ll;
+      let hx = lx, hy = ly - 1, hz = lz;
+      ll = Math.hypot(hx, hy, hz); hx /= ll; hy /= ll; hz /= ll;
       const pin = ptr.in, mx = ptr.x, my = ptr.y, zo = opt.zoff;
-      const P = cloud.p, N = cloud.n, K = cloud.k, PT = cloud.part, parts = cloud.parts;
+      const P = cloud.p, N = cloud.n, K = cloud.k, A = cloud.a, PT = cloud.part, parts = cloud.parts;
+      const sway = still ? 0 : opt.sway, puff = beat * opt.puff, boost = 1 + beat * 0.22;
       // pull parts apart: each one eases out once the stage passes the chapter it leaves on
       stage += (stageT - stage) * Math.min(1, dt * 2.6);
       if (parts) {
@@ -107,7 +177,10 @@
 
       for (let i = 0, j = 0; i < P.length; i += 3, j++) {
         let x = P[i], y = P[i + 1], z = P[i + 2] - zo;
-        if (PT) { const q = PT[j]; x += pox[q] + N[i] * por[q]; y += poy[q] + N[i + 1] * por[q]; z += poz[q] + N[i + 2] * por[q]; }
+        const nx = N[i], ny = N[i + 1], nz = N[i + 2];
+        if (PT) { const q = PT[j]; x += pox[q] + nx * por[q]; y += poy[q] + ny * por[q]; z += poz[q] + nz * por[q]; }
+        if (sway && z > -0.3) { const w = sway * Math.sin(t * 1.7 + x * 6 + y * 4.5) * (z + 0.3); x += nx * w; y += ny * w; z += nz * w; }
+        if (puff && z > -0.3) { const f = 1 + puff * Math.min(1, z + 0.3); x *= f; y *= f; }
         const x1 = x * ca - y * sa, y1 = x * sa + y * ca;
         const y2 = y1 * ct - z * st, z2 = y1 * st + z * ct;
         let sx = cx + x1 * S, sy = cy - z2 * S;
@@ -117,33 +190,78 @@
         }
         const c = Math.floor((sx - g.ox) / g.cw), r = Math.floor((sy - g.oy) / g.ch);
         if (c < 0 || r < 0 || c >= g.cols || r >= g.rows) continue;
-        const idx = r * g.cols + c;
-        if (-y2 <= zb[idx]) continue;
-        const nx = N[i], ny = N[i + 1], nz = N[i + 2];
-        const n1x = nx * ca - ny * sa, n1y = nx * sa + ny * ca, n2y = n1y * ct - nz * st, n2z = n1y * st + nz * ct;
-        zb[idx] = -y2; kind[idx] = K[j];
-        lum[idx] = Math.min(1, (0.06 + 0.94 * Math.pow(Math.abs(n1x * lx + n2y * ly + n2z * lz), 1.45)) * (1 + beat * 0.25));
+        const idx = r * g.cols + c, depth = -y2;
+        if (depth <= zb[idx]) continue;
+        let n1x = nx * ca - ny * sa;
+        const n1y = nx * sa + ny * ca;
+        let n2y = n1y * ct - nz * st, n2z = n1y * st + nz * ct;
+        // two-sided: always light the side facing us
+        if (n2y > 0) { n1x = -n1x; n2y = -n2y; n2z = -n2z; }
+        let d = n1x * lx + n2y * ly + n2z * lz; d = d > 0 ? d * (0.55 + 0.45 * d) : 0;
+        let s = n1x * hx + n2y * hy + n2z * hz; s = s > 0 ? s : 0; s *= s; s *= s; s *= s; s *= s; s *= s;
+        const rim = (1 + n2y) * (1 + n2y) * (1 + n2y);
+        let fog = (depth + 1.1) / 2.2; fog = 0.58 + 0.42 * (fog < 0 ? 0 : fog > 1 ? 1 : fog);
+        const ao = A ? A[j] : 1;
+        zb[idx] = depth; kind[idx] = K[j];
+        lum[idx] = Math.min(1, ((0.07 + 0.93 * d) * ao * fog + rim * 0.28 * ao) * boost);
+        spc[idx] = s * ao;
       }
 
-      const tq = Math.floor(t * 9), front = (1 - enc) * 1.06;
+      const tq = Math.floor(t * 9), front = (1 - enc) * 1.06, cols = g.cols, rows = g.rows, T = opt.edge, RL = RAMP.length;
       lit = [];
-      for (let i = 0; i < kind.length; i++) {
+      rowMask.fill(0); minC.fill(cols); maxC.fill(-1);
+      const mark = (i, r, c, L) => { lvl[i] = L; rowMask[r] |= 1 << L; if (c < minC[r]) minC[r] = c; if (c > maxC[r]) maxC[r] = c; };
+      for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) {
         if (!kind[i]) { lvl[i] = 0; continue; }
-        const c = i % g.cols, r = i / g.cols | 0;
         const qx = g.ox + (c + 0.5) * g.cw, qy = g.oy + (r + 0.5) * g.ch;
         if (i % 2 === 0) lit.push([qx, qy]);
-        const ex = qx - mx, ey = qy - my;
+        const ex = qx - mx, ey = qy - my, v = Math.pow(lum[i], opt.gamma);
         if ((pin && ex * ex + ey * ey < R2 * 0.42) || rnd[i] < burst * 0.5) {
-          chars[i] = HEX.charCodeAt((((rnd[i] * 16) | 0) + tq) & 15); lvl[i] = 7; continue;
+          chars[i] = HEX.charCodeAt((((rnd[i] * 16) | 0) + tq) & 15); mark(i, r, c, HOT); continue;
         }
-        if (kind[i] === 1 && rev[i] >= front) {
+        if (rev[i] >= front) {
+          // still encrypted: hex, but shaded, so it reads as a sculpture made of bytes
           chars[i] = HEX.charCodeAt((((rnd[i] * 97) | 0) + (tq >> 1)) & 15);
-          lvl[i] = rev[i] - front < 0.045 && enc < 0.98 && enc > 0.02 ? 7 : 6;
+          mark(i, r, c, rev[i] - front < 0.045 && enc < 0.98 && enc > 0.02 ? HOT : SEC + Math.min(4, (v * 5.5) | 0));
           continue;
         }
-        const k = Math.min(RAMP.length - 1, (lum[i] * RAMP.length) | 0);
-        chars[i] = RAMP.charCodeAt(k);
-        lvl[i] = kind[i] === 2 ? 8 : 1 + Math.min(4, (lum[i] * 5) | 0);
+        const k = kind[i];
+        let L = k === 2 ? SEC + Math.min(4, (v * 5) | 0) : k === 3 ? STEM + Math.min(4, (v * 5) | 0) : MAIN + Math.min(7, (v * 8) | 0);
+        const top = k === 2 ? SEC + 4 : k === 3 ? STEM + 4 : MAIN + 7;
+        let chr = RAMP.charCodeAt(Math.min(RL - 1, (v * RL) | 0));
+        if (T) {
+          // where this cell sits in front of a neighbour, draw the outline in the direction of the edge
+          const d = zb[i], e = opt.outline ? d - 1 : d;
+          const dl = c > 0 && kind[i - 1] ? zb[i - 1] : e, dr = c < cols - 1 && kind[i + 1] ? zb[i + 1] : e;
+          const du = r > 0 && kind[i - cols] ? zb[i - cols] : e, dd = r < rows - 1 && kind[i + cols] ? zb[i + cols] : e;
+          if (d - Math.min(dl, dr, du, dd) > T) {
+            const gx = (dr - dl) / g.cw, gy = (dd - du) / g.ch, ax = Math.abs(gx), ay = Math.abs(gy);
+            chr = ax > ay * 2.4 ? 124 : ay > ax * 2.4 ? 95 : gx * gy > 0 ? 47 : 92;
+            L = Math.min(top, L + 2);
+          }
+        }
+        if (spc[i] > 0.6) L = k === 1 ? SPEC : top;
+        const gp = c / cols + r / rows * 0.4 - sweep;
+        if (gp > -0.035 && gp < 0.035) L = SPEC;
+        chars[i] = chr; mark(i, r, c, L);
+      }
+
+      // dust drifting around and through the object
+      if (M) {
+        const zo2 = zo - 0.05, push = 1 + beat * 0.12;
+        for (let m = 0; m < M; m++) {
+          if (!still) { ma[m] += dt * mw[m]; mz[m] += dt * 0.03; if (mz[m] > 1.15) mz[m] = -0.95; }
+          const x = mr[m] * push * Math.cos(ma[m]), y = mr[m] * push * Math.sin(ma[m]), z = mz[m] - zo2;
+          const x1 = x * ca - y * sa, y1 = x * sa + y * ca, y2 = y1 * ct - z * st, z2 = y1 * st + z * ct;
+          const c = Math.floor((cx + x1 * S - g.ox) / g.cw), r = Math.floor((cy - z2 * S - g.oy) / g.ch);
+          if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
+          const i = r * cols + c, depth = -y2;
+          if (kind[i] && zb[i] >= depth) continue;
+          const tw = 0.5 + 0.5 * Math.sin(t * 2.2 + mp[m]), near = (depth + 1.4) / 2.8;
+          const b = near * (0.4 + 0.6 * tw) + beat * 0.5;
+          chars[i] = b > 0.95 ? 42 : b > 0.55 ? 183 : 46;
+          mark(i, r, c, b > 0.62 ? MOTE + 1 : MOTE);
+        }
       }
 
       ctx.setTransform(px, 0, 0, px, 0, 0);
@@ -168,15 +286,15 @@
       }
 
       ctx.font = opt.font + 'px ' + MONO;
-      const row = new Uint16Array(g.cols);
-      for (let l = 1; l < pal.length; l++) {
-        ctx.fillStyle = pal[l];
-        for (let r = 0; r < g.rows; r++) {
-          let any = false; const base = r * g.cols;
-          for (let c = 0; c < g.cols; c++) {
-            if (lvl[base + c] === l) { row[c] = chars[base + c]; any = true; } else row[c] = 32;
-          }
-          if (any) ctx.fillText(String.fromCharCode.apply(null, row), g.ox, g.oy + r * g.ch);
+      for (let l = 1; l < NL; l++) {
+        const bit = 1 << l;
+        let set = false;
+        for (let r = 0; r < rows; r++) {
+          if (!(rowMask[r] & bit)) continue;
+          if (!set) { ctx.fillStyle = pal[l]; set = true; }
+          const a = minC[r], b = maxC[r], base = r * cols;
+          for (let c = a; c <= b; c++) buf[c - a] = lvl[base + c] === l ? chars[base + c] : 32;
+          ctx.fillText(String.fromCharCode.apply(null, buf.subarray(0, b - a + 1)), g.ox + a * g.cw, g.oy + r * g.ch);
         }
       }
 
@@ -185,6 +303,8 @@
         ctx.fillStyle = ringFront;
         frontRing.forEach(q => ctx.fillText(q[2], q[0], q[1]));
       }
+
+      bloom(opt.bloom * (1 + beat * 0.8));
     }
 
     return {
@@ -192,12 +312,12 @@
       decrypt() { set(true); },
       encrypt() { set(false); },
       lock(v) { locked = v; if (v) set(false); },
-      pulse() { burst = 1; },
+      pulse() { burst = 1; sweep = -0.4; },
       setTilt(v) { tiltT = v; },
       setSpin(v) { spin = v; },
       setRing(s) { ring = s; },
       setBeat(v) { beat = v; },
-      setPalette(t) { for (let i = 0; i < 5; i++) pal[i + 1] = t.shades[i]; pal[7] = t.hot; ringBack = t.ringBack; ringFront = t.ringFront; },
+      setPalette: paint,
       setStage(v) { stageT = v; },
       kick(v) { burst = Math.max(burst, v * 0.4); },
       setExt(r, t) { extRot = r; extTilt = t; },

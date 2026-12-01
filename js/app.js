@@ -40,7 +40,7 @@
   const tag = $('tag'), tabs = $('tabs'), panel = $('panel'), mq = $('mq'), tilde = $('tilde');
   let state = 'intro';
 
-  const rose = asciiView(roseCv, { font: 10, click: () => (state === 'bud' ? enter() : rose.toggle()) });
+  const rose = asciiView(roseCv, { font: 10, motes: 150, sway: 0.014, puff: 0.08, bloom: 0.55, click: () => (state === 'bud' ? enter() : rose.toggle()) });
   rose.setShape(OBJECTS.rose);
   fit(roseCv, rose);
 
@@ -214,7 +214,7 @@
   /* ---------- posts ---------- */
 
   const post = $('post'), objCv = $('obj'), md = $('md'), chapEl = $('chapters');
-  const obj = asciiView(objCv, { font: 9, size: 0.34, spin: 0.35, tilt: 0.5 });
+  const obj = asciiView(objCv, { font: 9, size: 0.34, spin: 0.35, tilt: 0.5, motes: 50, bloom: 0.45 });
   fit(objCv, obj);
 
   const mdCache = {};
@@ -715,6 +715,7 @@
   /* ---------- the rose can take the colours of the cover art (switched on in the track list) ---------- */
 
   const ROSE_THEME = { shades: ['#4a1121', '#7c1b35', '#b5284b', '#e3355f', '#ff9db3'], hot: '#ffc2cf', ringBack: '#5a2633', ringFront: '#ff9db3' };
+  const GREY_STEM = ['#141414', '#222222', '#363636', '#4f4f4f', '#7a7a7a'];
   let tint = false, theme = ROSE_THEME;
   try { tint = localStorage.getItem('tint') === 'cover'; } catch (e) {}
   const coverThemes = {};
@@ -722,7 +723,10 @@
     // grey covers give a grey, smoky rose instead of a random hue
     const S = s < 0.12 ? 6 : Math.max(38, Math.min(85, s * 120));
     const c = l => `hsl(${Math.round(h)}, ${Math.round(S)}%, ${l}%)`;
-    return { shades: [c(14), c(26), c(40), c(56), c(74)], hot: c(86), ringBack: c(22), ringFront: c(74) };
+    return {
+      shades: [c(14), c(26), c(40), c(56), c(74)], ramp: [8, 14, 21, 30, 40, 52, 67, 81].map(c), hot: c(86), spec: c(95),
+      ringBack: c(22), ringFront: c(74), mote: [c(20), c(74)], stem: s < 0.12 ? GREY_STEM : undefined
+    };
   }
   function coverTheme(src) {
     if (coverThemes[src]) return Promise.resolve(coverThemes[src]);
