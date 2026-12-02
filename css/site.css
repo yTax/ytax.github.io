@@ -76,13 +76,12 @@ button, input { font: inherit; color: inherit; }
 /* post */
 .post { min-height: 100vh; transition: opacity .5s; }
 .post.ghost { opacity: 0; }
-.post-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 16px; padding: 12px var(--pad-r) 18px var(--pad-l); background: linear-gradient(#000 55%, transparent); }
+.post-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 16px; padding: 12px calc(var(--pad-r) + var(--np-w, 0px) + 20px) 18px var(--pad-l); background: linear-gradient(#000 55%, transparent); }
 .back { background: none; border: 0; color: var(--dim); cursor: pointer; padding: 6px 0; }
 .back:hover { color: var(--rose-hi); }
-.crumb { color: var(--mute); font-size: 12px; }
-.share { margin-right: 150px; margin-left: auto; background: none; border: 0; color: var(--mute); font-size: 12px; cursor: pointer; padding: 6px 0; }
+.crumb { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--mute); font-size: 12px; }
+.share { flex: none; margin-left: auto; background: none; border: 0; color: var(--mute); font-size: 12px; cursor: pointer; padding: 6px 0; }
 .share:hover { color: var(--rose-hi); }
-@media (max-width: 520px) { .share { margin-right: 60px; } }
 .post-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 40vw); gap: 0 48px; padding: 0 var(--pad-r) 0 var(--pad-l); }
 .post-body { justify-self: end; width: 100%; max-width: 68ch; padding: 4vh 0 20vh; }
 .side-inner { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; justify-content: center; gap: 6px; }

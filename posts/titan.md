@@ -1,6 +1,6 @@
 ## what it is
 
-titan started in 2024. there are eight of us on it now. it's a windows client with a go backend, same shape as [summit](#summit), but older and bigger.
+titan started in 2024. it's a windows client with a go backend, same shape as [summit](#summit).
 
 ## the platform
 

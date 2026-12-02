@@ -8,7 +8,7 @@ the sample was packed with themida 3.x, which hides the real code inside its own
 
 ## lifting the vm
 
-how: [[redacted:16|keeping the tooling to myself]]
+how: [[redacted:16|will release the tooling soon]]
 
 ## the takedown
 

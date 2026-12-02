@@ -1003,6 +1003,13 @@
     else if (!id) goHome();
   });
 
+  /* ---------- the post header leaves room for the player ---------- */
+
+  new ResizeObserver(() => {
+    const np = $('np');
+    document.documentElement.style.setProperty('--np-w', (np.hidden ? 0 : np.offsetWidth) + 'px');
+  }).observe($('np'));
+
   /* ---------- loop + boot ---------- */
 
   let last = performance.now();
