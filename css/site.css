@@ -80,10 +80,10 @@ button, input { font: inherit; color: inherit; }
 .post { min-height: 100vh; transition: opacity .5s; }
 .post.ghost { opacity: 0; }
 .post-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 16px; padding: 12px calc(var(--pad-r) + var(--np-w, 0px) + 20px) 18px var(--pad-l); background: linear-gradient(#000 55%, transparent); }
-.back { background: none; border: 0; color: var(--dim); cursor: pointer; padding: 6px 0; }
+.back { background: none; border: 0; color: var(--dim); cursor: pointer; padding: 6px 0; white-space: nowrap; }
 .back:hover { color: var(--rose-hi); }
 .crumb { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--mute); font-size: 12px; }
-.share { flex: none; margin-left: auto; background: none; border: 0; color: var(--mute); font-size: 12px; cursor: pointer; padding: 6px 0; }
+.share { flex: none; margin-left: auto; background: none; border: 0; color: var(--mute); font-size: 12px; cursor: pointer; padding: 6px 0; white-space: nowrap; }
 .share:hover { color: var(--rose-hi); }
 .post-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 40vw); gap: 0 48px; padding: 0 var(--pad-r) 0 var(--pad-l); }
 .post-body { justify-self: end; width: 100%; max-width: 68ch; padding: 4vh 0 20vh; }
@@ -157,7 +157,16 @@ button, input { font: inherit; color: inherit; }
 .np .disc::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #000; box-shadow: 0 0 0 1px var(--rose); }
 .np.playing .disc { animation-play-state: running; }
 @keyframes spin { to { transform: rotate(360deg); } }
-@media (max-width: 520px) { .np .title { max-width: 14ch; } .crumb { display: none; } }
+@media (max-width: 520px) {
+  .np .title { max-width: 14ch; }
+  .crumb { display: none; }
+  /* keep the rose below the player row, and the four tabs on one line */
+  .rose { margin-top: calc(max(12px, env(safe-area-inset-top, 0px)) + 34px); }
+  .tabs { flex-wrap: nowrap; gap: 0; }
+  .tabs button { padding: 6px 7px; }
+  /* no room beside the player on a phone, so back / copy link drop to their own row under it */
+  .post-top { padding: calc(max(12px, env(safe-area-inset-top, 0px)) + 34px) var(--pad-r) 14px var(--pad-l); background: linear-gradient(#000 82%, transparent); }
+}
 
 /* terminal */
 .term { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; height: min(60vh, 440px); display: flex; flex-direction: column; background: rgba(4, 3, 3, .97); border-top: 1px solid var(--rose); padding: 12px var(--pad-r) calc(12px + env(safe-area-inset-bottom, 0px)) var(--pad-l); font-size: 13px; }
@@ -183,6 +192,9 @@ button, input { font: inherit; color: inherit; }
   .chapters { display: flex; gap: 16px; overflow-x: auto; padding: 0 0 4px; white-space: nowrap; scrollbar-width: none; }
   .post-body { justify-self: stretch; padding-top: 1vh; }
   .row { grid-template-columns: 1fr; gap: 0; }
+  /* the decrypting address sits on its own strip at the bottom instead of over the text */
+  .progress { left: 0; right: 0; bottom: 0; padding: 22px var(--pad-r) calc(10px + env(safe-area-inset-bottom, 0px)) var(--pad-l); text-align: right; background: linear-gradient(transparent, #000 55%); }
+  .post-body { padding-bottom: 56px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mq > div { animation: none; }
