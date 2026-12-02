@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const MONO = '"Martian Mono",Consolas,ui-monospace,monospace';
+  const MONO = 'Consolas,"Martian Mono",ui-monospace,monospace';
   const HEX = '0123456789abcdef';
   const RAMP = '.,:;=+*xoO0#%@';
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -104,7 +104,7 @@
     }
 
     // the character grid depends on the font, so measure again once it has loaded
-    if (document.fonts) document.fonts.load('10px "Martian Mono"').then(() => { if (W) grid(); }, () => {});
+    if (document.fonts) document.fonts.load('10px ' + MONO).then(() => { if (W) grid(); }, () => {});
 
     function resize(w, h, scale) {
       if (!w || !h) return;

@@ -11,7 +11,7 @@
   --line: #1f1c1c;
   --rose: #e3355f;
   --rose-hi: #ff8aa4;
-  --mono: "Martian Mono", Consolas, ui-monospace, monospace;
+  --mono: Consolas, "Martian Mono", ui-monospace, monospace;
   --pad-l: max(18px, env(safe-area-inset-left, 0px));
   --pad-r: max(18px, env(safe-area-inset-right, 0px));
 }

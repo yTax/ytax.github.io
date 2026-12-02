@@ -15,7 +15,7 @@
     ['spotify', 'https://open.spotify.com/artist/4iyvPP3oT3dM7INRbJjdoy'],
     ['steam', 'https://steamcommunity.com/profiles/76561198855854971']
   ];
-  const FONT = '"Martian Mono", Consolas, monospace';
+  const FONT = 'Consolas, "Martian Mono", monospace';
   const TAGS = ['reverse engineering', 'cybersecurity', 'malware analysis', 'software protection', 'vulnerability research', 'windows internals', 'taking software apart'];
   const ABOUT = "most of my time goes into reverse engineering, malware analysis and windows internals. i like taking software apart to see how it protects itself, finding where it breaks, and then writing protection that's annoying to take apart.";
 
