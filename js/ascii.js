@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const MONO = 'Consolas,"Martian Mono",ui-monospace,monospace';
+  const MONO = 'Consolas,"Inconsolata",ui-monospace,monospace';
   const HEX = '0123456789abcdef';
   const RAMP = '.,:;=+*xoO0#%@';
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
