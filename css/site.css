@@ -1,3 +1,6 @@
+/* martian mono, hosted here so every device gets it (SIL OFL, see assets/fonts/LICENSE.txt) */
+@font-face { font-family: "Martian Mono"; font-weight: 400; font-display: swap; src: url(../assets/fonts/martian-mono-400.woff2) format("woff2"); }
+@font-face { font-family: "Martian Mono"; font-weight: 600; font-display: swap; src: url(../assets/fonts/martian-mono-600.woff2) format("woff2"); }
 :root {
   color-scheme: dark;
   --bg: #000;
@@ -8,7 +11,7 @@
   --line: #1f1c1c;
   --rose: #e3355f;
   --rose-hi: #ff8aa4;
-  --mono: Consolas, "IBM Plex Mono", ui-monospace, monospace;
+  --mono: "Martian Mono", Consolas, ui-monospace, monospace;
   --pad-l: max(18px, env(safe-area-inset-left, 0px));
   --pad-r: max(18px, env(safe-area-inset-right, 0px));
 }

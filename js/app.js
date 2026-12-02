@@ -15,6 +15,7 @@
     ['spotify', 'https://open.spotify.com/artist/4iyvPP3oT3dM7INRbJjdoy'],
     ['steam', 'https://steamcommunity.com/profiles/76561198855854971']
   ];
+  const FONT = '"Martian Mono", Consolas, monospace';
   const TAGS = ['reverse engineering', 'cybersecurity', 'malware analysis', 'software protection', 'vulnerability research', 'windows internals', 'taking software apart'];
   const ABOUT = "most of my time goes into reverse engineering, malware analysis and windows internals. i like taking software apart to see how it protects itself, finding where it breaks, and then writing protection that's annoying to take apart.";
 
@@ -171,7 +172,7 @@
     function text(str) {
       const o = document.createElement('canvas'); o.width = W; o.height = H;
       const g = o.getContext('2d'), fs = Math.min(H * 0.2, W * 1.25 / Math.max(4, str.length));
-      g.font = `600 ${fs}px "IBM Plex Mono", Consolas, monospace`;
+      g.font = `600 ${fs}px ${FONT}`;
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
       g.fillText(str, W / 2, H * 0.42);
       const d = g.getImageData(0, 0, W, H).data, pts = [];
@@ -383,7 +384,7 @@
         const s = document.createElement('canvas'); s.width = cols; s.height = rows;
         const sg = s.getContext('2d'); sg.drawImage(img, 0, 0, cols, rows);
         const d = sg.getImageData(0, 0, cols, rows).data;
-        g.font = '11px ' + 'Consolas, "IBM Plex Mono", monospace'; g.textBaseline = 'top';
+        g.font = '11px ' + FONT; g.textBaseline = 'top';
         for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
           const i = (y * cols + x) * 4, l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255;
           const k = Math.min(RAMP.length - 1, l * RAMP.length | 0);
@@ -397,7 +398,7 @@
     img.onerror = () => {
       const g = cv.getContext('2d'), r = cv.getBoundingClientRect();
       cv.width = r.width; cv.height = r.height;
-      g.fillStyle = '#6b6464'; g.font = '12px Consolas, monospace';
+      g.fillStyle = '#6b6464'; g.font = '12px ' + FONT;
       g.fillText('[ image missing: ' + f.dataset.src + ' ]', 16, 24);
     };
     img.src = f.dataset.src;
@@ -943,7 +944,7 @@
       g.translate(p.x, p.y + p.hy);
       g.rotate(p.rot);
       g.globalAlpha = p.a * (view === 'post' ? 0.45 : 0.92);
-      g.font = p.s + 'px Consolas, "IBM Plex Mono", monospace';
+      g.font = p.s + 'px ' + FONT;
       if (p.kind === 'r') {
         g.fillStyle = theme.shades[4]; g.fillText('@', 0, 0);
         g.fillStyle = '#5e6b62'; g.fillText(',', 0, p.s * 0.75); g.fillText('|', 0, p.s * 1.3);

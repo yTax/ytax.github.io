@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <title>card</title>
 <style>
+  @font-face { font-family: "Martian Mono"; font-weight: 400; src: url(../assets/fonts/martian-mono-400.woff2) format("woff2"); }
+  @font-face { font-family: "Martian Mono"; font-weight: 600; src: url(../assets/fonts/martian-mono-600.woff2) format("woff2"); }
   html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #000; }
-  .card { position: relative; width: 1200px; height: 630px; background: radial-gradient(ellipse 120% 100% at 70% 50%, #120709 0%, #000 60%); font-family: Consolas, "IBM Plex Mono", monospace; color: #e4e3e3; }
+  .card { position: relative; width: 1200px; height: 630px; background: radial-gradient(ellipse 120% 100% at 70% 50%, #120709 0%, #000 60%); font-family: "Martian Mono", Consolas, monospace; color: #e4e3e3; }
   canvas { position: absolute; right: 10px; top: 0; width: 640px; height: 630px; }
   .text { position: absolute; left: 72px; top: 0; bottom: 0; width: 520px; display: flex; flex-direction: column; justify-content: center; gap: 18px; }
   .kicker { color: #ff8aa4; font-size: 22px; letter-spacing: .14em; }
@@ -30,6 +32,8 @@
   document.getElementById('t').textContent = locked ? Array.from(title, () => HEX[Math.random() * 16 | 0]).join('') : title;
   document.getElementById('b').textContent = q.get('blurb') || '';
   document.getElementById('k').textContent = q.get('kicker') || '';
+  // wait for the font so the character grid is measured with it
+  Promise.all([document.fonts.load('10px "Martian Mono"'), document.fonts.load('600 92px "Martian Mono"')]).catch(() => {}).then(() => {
   const cv = document.getElementById('c');
   const v = asciiView(cv, { font: 10, size: q.get('object') === 'rose' ? 0.4 : 0.36, spin: 0 });
   const obj = q.get('object') || 'rose';
@@ -38,6 +42,7 @@
   if (locked) v.lock(true); else v.decrypt();
   // run it forward a few seconds so the rose opens and the decrypt wave finishes
   for (let i = 0; i < 240; i++) v.frame(i / 60, 1 / 60);
+  });
 </script>
 </body>
 </html>

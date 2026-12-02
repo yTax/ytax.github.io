@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const MONO = 'Consolas,"IBM Plex Mono",ui-monospace,monospace';
+  const MONO = '"Martian Mono",Consolas,ui-monospace,monospace';
   const HEX = '0123456789abcdef';
   const RAMP = '.,:;=+*xoO0#%@';
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -102,6 +102,9 @@
         rev[i] = Math.min(1, 0.85 * Math.hypot(dx, dy * 0.9) + 0.15 * Math.random());
       }
     }
+
+    // the character grid depends on the font, so measure again once it has loaded
+    if (document.fonts) document.fonts.load('10px "Martian Mono"').then(() => { if (W) grid(); }, () => {});
 
     function resize(w, h, scale) {
       if (!w || !h) return;
